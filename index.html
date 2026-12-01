@@ -1,0 +1,1822 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Приёмка">
+<meta name="application-name" content="Foremen Приёмка">
+<meta name="theme-color" content="#2F2F2F">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<script>
+if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
+if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(function(){});}
+</script><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+<title>Foremen · Акты приёмки</title>
+<style>
+/* Layout: sticky top bar with object + tabs; one working column (max 980px) of rooms → work types → items, each item a row with big ✓ ✕ ★ targets on the right */
+:root{
+  /* Foremen brand: graphite ink, gold accent, warm paper */
+  --bg:#F5F4F1; --surface:#FFFFFF; --sunk:#F6F4F0; --line:#DEDBD5; --ink:#2F2F2F; --muted:#6B6B67;
+  --accent:#2F2F2F; --accent-ink:#FFFFFF; --accent-soft:#EEEAE1; --gold:#B28D53; --gold-ink:#94713D;
+  --ok:#3F7D4E; --ok-soft:#E4EFE5; --bad:#B3412F; --bad-soft:#F7E4DF; --star:#B28D53; --star-soft:#F5EDDD;
+  --warn:#B85C00; --work:#B98A0E; --work-soft:#FBF1CF; --recheck:#2F6DA8; --recheck-soft:#E1ECF7; --na:#8C8A84; --na-soft:#ECEBE7;
+  --shadow:0 1px 2px rgba(47,47,47,.06),0 6px 18px rgba(47,47,47,.07);
+  --raise:linear-gradient(145deg,#FFFFFF 0%,#F1EEE8 100%);
+  --raise-shadow:5px 5px 12px rgba(150,138,118,.32),-5px -5px 12px rgba(255,255,255,.95),inset 0 1px 0 rgba(255,255,255,.9);
+  --press-shadow:inset 4px 4px 9px rgba(150,138,118,.38),inset -4px -4px 9px rgba(255,255,255,.9);
+  --soft-card:0 14px 34px rgba(90,78,58,.10),0 2px 6px rgba(90,78,58,.05);
+  --field-shadow:inset 2px 2px 6px rgba(150,138,118,.20),inset -2px -2px 6px rgba(255,255,255,.8);
+  --color-shadow:4px 6px 14px rgba(0,0,0,.20),-3px -3px 10px rgba(255,255,255,.85),inset 0 1px 0 rgba(255,255,255,.35);
+  --raise-color:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 75%);
+  --f-body:"Rubik",-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --f-head:"Montserrat",Arial,sans-serif; --f-mono:"Rubik",-apple-system,Arial,sans-serif;
+  --r:20px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#1C1B19; --surface:#262522; --sunk:#2E2C29; --line:#3A3833; --ink:#EDEAE4; --muted:#A39E95;
+  --accent:#E0C18F; --accent-ink:#2F2F2F; --accent-soft:#3A342A; --gold:#CFA867; --gold-ink:#E0C18F;
+  --ok:#6DBB80; --ok-soft:#1F3024; --bad:#E57B68; --bad-soft:#3A221D; --star:#CFA867; --star-soft:#352D1F;
+  --warn:#F0A050; --work:#E2B93B; --work-soft:#3A3117; --recheck:#6FA6DC; --recheck-soft:#1D2C3B; --na:#8F8B84; --na-soft:#2F2E2B;
+  --raise:linear-gradient(145deg,#302F2B 0%,#232220 100%);
+  --raise-shadow:5px 5px 12px rgba(0,0,0,.55),-4px -4px 10px rgba(255,255,255,.045),inset 0 1px 0 rgba(255,255,255,.06);
+  --press-shadow:inset 4px 4px 9px rgba(0,0,0,.6),inset -3px -3px 8px rgba(255,255,255,.04);
+  --soft-card:0 14px 34px rgba(0,0,0,.35);
+  --field-shadow:inset 2px 2px 6px rgba(0,0,0,.45),inset -2px -2px 6px rgba(255,255,255,.03);
+  --color-shadow:4px 6px 14px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.25);
+  --raise-color:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 75%);
+  --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#1C1B19; --surface:#262522; --sunk:#2E2C29; --line:#3A3833; --ink:#EDEAE4; --muted:#A39E95;
+  --accent:#E0C18F; --accent-ink:#2F2F2F; --accent-soft:#3A342A; --gold:#CFA867; --gold-ink:#E0C18F;
+  --ok:#6DBB80; --ok-soft:#1F3024; --bad:#E57B68; --bad-soft:#3A221D; --star:#CFA867; --star-soft:#352D1F;
+  --warn:#F0A050; --work:#E2B93B; --work-soft:#3A3117; --recheck:#6FA6DC; --recheck-soft:#1D2C3B; --na:#8F8B84; --na-soft:#2F2E2B;
+  --raise:linear-gradient(145deg,#302F2B 0%,#232220 100%);
+  --raise-shadow:5px 5px 12px rgba(0,0,0,.55),-4px -4px 10px rgba(255,255,255,.045),inset 0 1px 0 rgba(255,255,255,.06);
+  --press-shadow:inset 4px 4px 9px rgba(0,0,0,.6),inset -3px -3px 8px rgba(255,255,255,.04);
+  --soft-card:0 14px 34px rgba(0,0,0,.35);
+  --field-shadow:inset 2px 2px 6px rgba(0,0,0,.45),inset -2px -2px 6px rgba(255,255,255,.03);
+  --color-shadow:4px 6px 14px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.25);
+  --raise-color:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 75%);
+  --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 var(--f-body);-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.top .row1{display:flex;align-items:center;gap:12px;padding-block:10px;flex-wrap:wrap}
+.brand{font-family:var(--f-head);font-weight:800;letter-spacing:.16em;font-size:20px;white-space:nowrap;line-height:1.1}
+.brand b{color:var(--gold)}
+.brand small{display:block;font-family:var(--f-body);font-size:10px;letter-spacing:.16em;font-weight:700;color:var(--gold)}
+.objsel{flex:1;min-width:180px;display:flex;gap:8px}
+.objsel select{flex:1;min-width:0}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:8px}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{border:0;background:none;padding:9px 14px;border-radius:999px;color:var(--muted);font-weight:600;white-space:nowrap}
+nav.tabs button[aria-current="true"]{background-color:var(--accent);background-image:var(--raise-color);color:var(--accent-ink);box-shadow:var(--color-shadow)}
+nav.tabs{padding:4px 4px 12px}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:#fff;font-size:12px;line-height:20px;text-align:center;margin-left:4px;font-family:var(--f-mono)}
+main{padding-block:16px 120px;display:flex;flex-direction:column;gap:16px}
+.banner{padding:10px 14px;border-radius:var(--r);background:var(--star-soft);font-size:14px}
+h1,h2{font-family:var(--f-head);letter-spacing:-.02em;line-height:1.17}
+h1{font-size:26px;font-weight:700;margin:0;text-wrap:balance}
+h2{font-size:19px;margin:0;text-wrap:balance}
+h3{font-size:12px;margin:0;text-transform:uppercase;letter-spacing:.1em;color:var(--gold-ink)}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid transparent;background-color:var(--surface);background-image:var(--raise);box-shadow:var(--raise-shadow);font-weight:600;transition:transform .08s,box-shadow .08s}
+.btn:active:not(:disabled){transform:translateY(1px);box-shadow:var(--press-shadow)}
+.btn.primary{background-color:var(--accent);background-image:var(--raise-color);color:var(--accent-ink);border-color:var(--accent);box-shadow:var(--color-shadow)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.okb{background-color:var(--ok);background-image:var(--raise-color);color:#fff;border-color:var(--ok);box-shadow:var(--color-shadow)}
+.btn.undo{color:var(--recheck);border-color:var(--recheck)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:default}
+.field{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);min-width:0}
+input[type=text],input[type=date],select,textarea{width:100%;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--sunk);box-shadow:var(--field-shadow);color:var(--ink);font-size:16px}
+textarea{min-height:64px;resize:vertical}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--soft-card);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.list{display:flex;flex-direction:column;gap:10px}
+.actcard{display:flex;gap:14px;align-items:center;cursor:pointer;text-align:left;width:100%}
+.actcard .meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;background:var(--sunk);color:var(--muted)}
+.pill.open{background:var(--bad-soft);color:var(--bad)}
+.pill.work{background:var(--work-soft);color:var(--work)}
+.pill.fixed{background:var(--recheck-soft);color:var(--recheck)}
+.pill.closed{background:var(--ok-soft);color:var(--ok)}
+.pill.late{background:var(--bad);color:#fff}
+.bar{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--sunk);width:100%}
+.bar i{display:block}
+.bar .n{background:var(--na)}.bar .o{background:var(--ok)}.bar .x{background:var(--bad)}.bar .s{background:var(--star)}
+.counts{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
+.counts span b{font-family:var(--f-mono)}
+/* act */
+.acthead{position:relative;border-left:3px solid var(--gold)}
+.rooms{padding-block:12px!important;position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hdr,104px));z-index:10;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding-block:8px;scrollbar-width:none;margin-inline:-4px;padding-inline:4px}
+.rooms::-webkit-scrollbar{display:none}
+.rooms button{border:1px solid transparent;background-color:var(--surface);background-image:var(--raise);box-shadow:var(--raise-shadow);border-radius:999px;padding:8px 14px;white-space:nowrap;font-weight:600;font-size:14px}
+.rooms button .mono{color:var(--muted);margin-left:4px}
+.rooms button.done{border-color:var(--ok)}
+.room{display:flex;flex-direction:column;gap:10px;scroll-margin-top:170px}
+.roomhead{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.section{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--soft-card)}
+.remind{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--work-soft);width:100%;text-align:left;border-left:0;border-right:0;border-top:0;font-weight:600;color:var(--ink)}
+.remind .box{flex:0 0 34px;height:34px;border-radius:11px;border:2px solid var(--work);display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;background-color:var(--surface);box-shadow:var(--raise-shadow)}
+.remind.done{background:var(--ok-soft)}
+.remind.done .box{background-color:var(--ok);border-color:var(--ok)}
+.remind .sub{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.tr-list{display:flex;flex-direction:column;gap:10px}.tr-row{display:flex;flex-direction:column;gap:4px}.tr-in{min-height:44px}
+.collapse{border:0;background:none;color:var(--muted);font-size:14px;font-weight:600;padding:6px 0;align-self:flex-start}
+.section>h3{padding:12px 16px 8px;background:var(--sunk);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.item{border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item.m-ok{box-shadow:inset 5px 0 0 var(--ok)}
+.item.m-bad{box-shadow:inset 5px 0 0 var(--bad);background:color-mix(in srgb,var(--bad-soft) 40%,var(--surface))}
+.item.m-na{box-shadow:inset 5px 0 0 var(--na);background:var(--na-soft)}
+.item.m-na .ititle{color:var(--muted)}
+.item.m-star{box-shadow:inset 5px 0 0 var(--star);background:color-mix(in srgb,var(--star-soft) 45%,var(--surface))}
+.irow{display:flex;gap:12px;padding:12px 12px 12px 18px;align-items:flex-start}
+.itext{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ititle{font-weight:600;font-size:17px}
+.itol{font-size:14px;color:var(--muted);line-height:1.35}
+.itol.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.ihow{font-size:13px;color:var(--muted);line-height:1.35;margin-top:2px}
+.softrem{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.softrem .chips{display:flex;flex-wrap:wrap;gap:8px}
+.schip{min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--raise-shadow);font-size:14px;color:var(--ink)}
+.schip.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok);box-shadow:var(--press-shadow)}
+.rule{font-size:14px;line-height:1.4;padding:10px 12px;border-radius:10px;background:var(--bad-soft,#fbeae6);color:var(--ink);border-left:4px solid var(--bad)}
+.measure input{max-width:160px}
+.ihint{font-size:13px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+.marks{display:flex;gap:8px;flex-shrink:0}
+.mk{position:relative;width:62px;height:62px;border-radius:20px;border:1px solid transparent;background-color:var(--surface);background-image:var(--raise);box-shadow:var(--raise-shadow);font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:transform .08s}
+.mk:active{transform:scale(.95);box-shadow:var(--press-shadow)}
+.mk[aria-pressed="true"]{background-image:var(--raise-color);box-shadow:var(--color-shadow)}
+.mk[data-tip]::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font:600 13px/1.2 var(--f-body);padding:7px 10px;border-radius:9px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s;z-index:5}
+.mk[data-tip]:hover::after,.mk[data-tip]:focus-visible::after{opacity:1}
+@media (hover:none){.mk[data-tip]:hover::after{opacity:0}.mk[data-tip]:active::after{opacity:1}}
+.mk.na{width:48px;font-size:13px;font-weight:700;color:var(--na)}
+.mk.na[aria-pressed="true"]{background-color:var(--na);border-color:var(--na);color:#fff}
+.mk.star{width:48px;font-size:22px}
+.mk.ok[aria-pressed="true"]{background-color:var(--ok);border-color:var(--ok);color:#fff}
+.mk.bad[aria-pressed="true"]{background-color:var(--bad);border-color:var(--bad);color:#fff}
+.mk.star[aria-pressed="true"]{background-color:var(--star);border-color:var(--star);color:#fff}
+.mk.ok{color:var(--ok)}.mk.bad{color:var(--bad)}.mk.star{color:var(--star)}
+.ipanel{padding:0 12px 14px 18px;display:flex;flex-direction:column;gap:10px}
+.prow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.prow>.field{flex:1 1 180px}
+.chk{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--gold-ink)}
+.photos{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ph{width:84px;height:84px;border-radius:16px;box-shadow:var(--raise-shadow);overflow:hidden;border:1px solid var(--line);background:var(--sunk);padding:0;position:relative}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .tag{position:absolute;left:4px;bottom:4px;font-size:11px;background:rgba(0,0,0,.6);color:#fff;padding:1px 5px;border-radius:5px}
+.addph{width:84px;height:84px;border-radius:16px;border:1px solid transparent;background-color:var(--surface);background-image:var(--raise);box-shadow:var(--raise-shadow);color:var(--muted);font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.addph big{font-size:24px;line-height:1}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.13em;color:var(--gold-ink);font-weight:700}
+.morebtn{border:0;background:none;color:var(--gold-ink);font-size:14px;font-weight:600;padding:6px 0;text-align:left}
+.actfoot{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* defects */
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filters select{width:auto;flex:1 1 150px}
+.def{display:flex;flex-direction:column;gap:10px}
+.defhead{display:flex;gap:10px;align-items:flex-start}
+.defhead .t{flex:1;min-width:0}
+.crumb{font-size:13px;color:var(--muted)}
+.bulk{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -4px 20px rgba(0,0,0,.08);padding-bottom:env(safe-area-inset-bottom,0px)}
+.bulk .wrap{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding-block:10px}
+.bulk .field{flex:1 1 160px}
+/* templates */
+.tpl-room{border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.tpl-room>summary{padding:12px 16px;font-weight:700;cursor:pointer;display:flex;gap:8px;align-items:center}
+.tpl-body{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px}
+.tpl-sec{border-left:3px solid var(--gold);padding-left:10px;display:flex;flex-direction:column;gap:8px}
+.tpl-it{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:start;background:var(--sunk);padding:8px;border-radius:10px}
+.tpl-it textarea{min-height:44px;font-size:14px}
+.tpl-it .ctl{display:flex;flex-direction:column;gap:4px}
+.iconb{width:38px;height:38px;border-radius:12px;border:1px solid transparent;background-color:var(--surface);background-image:var(--raise);box-shadow:var(--raise-shadow);display:inline-flex;align-items:center;justify-content:center;font-size:15px;padding:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+/* report */
+.paper{background:#fff;color:#1a1a1a;border-radius:6px;padding:28px;box-shadow:var(--shadow);overflow-x:auto}
+.paper h1{font-size:22px}.paper h2{font-size:17px;margin-top:18px}
+.paper table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+.paper th,.paper td{border:1px solid #ccc;padding:6px 8px;vertical-align:top;text-align:left}
+.paper th{background:#f6f4f0;color:#5e5951;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.paper img{width:120px;height:90px;object-fit:cover;margin:2px;border-radius:4px}
+/* modal */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(30,29,27,.9);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(12px,env(safe-area-inset-left,0px));gap:10px}
+.modal .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+.modal .stage img{max-width:100%;max-height:100%;object-fit:contain}
+.modal canvas{max-width:100%;max-height:100%;touch-action:none;background:#000}
+.modal .tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.modal .btn{background:#26302D;color:#fff;border-color:#3a4642}
+.modal .btn[aria-pressed="true"]{background:var(--bad);border-color:var(--bad)}
+.modal .btn.primary{background:#B28D53;border-color:#B28D53}
+.dialog{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100%);z-index:60;background:rgba(30,29,27,.5);display:flex;flex-direction:column;align-items:center;padding:max(16px,env(safe-area-inset-top)) 16px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.dialog .card{max-width:440px;width:100%;box-shadow:var(--shadow);margin:auto 0;flex:0 0 auto}
+.dialog::after{content:"";flex:0 0 auto;height:0}
+body.kb .dialog .card{margin-top:12px}
+body.kb .dialog::after{height:60vh}
+body.kb main{padding-bottom:60vh}
+input,textarea{scroll-margin-top:110px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 90px);transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:90vw}
+.empty{padding:28px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:var(--r)}
+@media (max-width:600px){
+  .irow{flex-direction:column;gap:10px}
+  .marks{align-self:stretch}
+  .mk{flex:1;height:54px}
+  .mk.star,.mk.na{flex:0 0 56px;width:auto}
+  .paper{padding:16px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="top" id="hdr">
+  <div class="wrap">
+    <div class="row1">
+      <div class="brand">FOREMEN<b>.</b><small>ПРИЁМКА РАБОТ</small></div>
+      <div class="objsel">
+        <select id="objSelect" aria-label="Объект"></select>
+        <button class="btn sm" id="objAdd" type="button">+ Объект</button>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+  </div>
+</header>
+<main class="wrap" id="main"><div class="empty" style="text-align:left"><h2>Приложение не запустилось</h2><p>Файл открыт в режиме просмотра, где программы не запускаются (предпросмотр «Файлов» на iPad, почты, мессенджера, Google Drive).</p><p><b>Что сделать:</b> откройте файл в браузере Safari, Chrome или Edge на компьютере, или используйте онлайн-ссылку на приложение.</p></div></main>
+<div id="bulk"></div>
+<div id="layer"></div>
+<input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileGal" accept="image/*" multiple hidden>
+<input type="file" id="fileBk" accept="application/json,.json" hidden>
+
+<script>
+window.__fmErr=[];window.addEventListener("error",function(e){window.__fmErr.push((e.message||"ошибка")+(e.lineno?" (стр. "+e.lineno+")":""))});
+setTimeout(function(){if(window.__fmBoot)return;var m=document.getElementById("main");if(!m)return;m.innerHTML="";var d=document.createElement("div");d.className="empty";d.style.textAlign="left";d.textContent="Приложение не запустилось. Сделайте скриншот этого экрана и пришлите его. Ошибка: "+(window.__fmErr.join("; ")||"скрипт не выполнился")+". Браузер: "+navigator.userAgent;m.appendChild(d)},4000);
+</script>
+<script>"use strict";
+const TEMPLATE_SRC = "@dev|Приёмка квартиры от застройщика|client\n# Перед осмотром\n## Инструменты\n!? Фонарик\n!? Лазерный уровень\n!? Механический уровень\n!? Угольник 90°\n!? Малярная лента\n!? Влагомер\n!? Тестер розеток / индикатор напряжения\n!? Отвёртка (простукивание плитки)\n!? Телефон с камерой\n# Прихожая\n## Входная дверь\n- Полотно двери — царапины, повреждения\n- Портал / коробка\n- Замок и ручки\n- Плавность закрывания\n- Звонок и домофон\n## Электрощит\n- Аккуратность монтажа, повреждения\n- Заглушки\n- Подписи автоматов\n## Телетехнический щит\n- Интернет-выводы и обжим\n- Питание роутера\n- Состояние оборудования\n## Стены и потолок\n- Стены и потолок — неровности, полосы |  | Фонарик под углом вдоль поверхности\n- Царапины, трещины, повреждения |  | Фонарик под углом\n- Загрязнения и следы влаги |  | Потемнения, пятна, отслоения — проверить влагомером\n- Стены — вертикаль и плоскость | Отклонение от вертикали ≤ 2 мм/м, не более 4 мм на 3 м высоты. (PN-EN 1996-2; PN-B-10110) | Уровень | мм\n- Внутренние углы 90° | Угол 90° — допуск ±1°. (PN-EN 1996-2; PN-B-10110) | Угольник 90° | мм\n- Наружные углы |  | Лазерный уровень | мм\n- Акрил и примыкания\n- Шпаклёвка — качество и ровность\n## Пол и стяжка\n- Стяжка — ровность | Ровность стяжки ≤ 3 мм под рейкой 2 м. Разница уровней между смежными помещениями ≤ 5 мм. (PN-EN 13813; PN-B-10107) | Уровень, смотреть просветы | мм\n- Трещины, повреждения, загрязнения |  | Фонарик под углом\n- Влажность стяжки |  | Влагомер, особенно потемнения и пятна | %\n- Влажность штукатурки |  | Влагомер в подозрительных местах | %\n## Розетки и выключатели\n- Ровность установки, повреждения\n- Работоспособность\n- Напряжение в розетках |  | При наличии питания: тестер должен показать 220 V | В\n# Кухня-гостиная\n## Окна и балконная дверь\n- Стеклопакеты — царапины, точки, загрязнения внутри |  | Фонарик под углом, снаружи и изнутри\n- Рамы — царапины, сколы, загрязнения\n- Качество монтажа окон\n- Открывание, все режимы, плавность хода |  | Каждая створка во всех режимах, без заеданий\n- Примыкания откосов — плотность, трещины, пустоты |  | Аккуратно нажать рукой\n- Откосы — уровень |  | Механический уровень | мм\n- Наружные углы откосов |  | Лазерный уровень | мм\n- Подоконник\n## Стены и потолок\n- Стены и потолок — неровности, полосы |  | Фонарик под углом вдоль поверхности\n- Царапины, трещины, повреждения |  | Фонарик под углом\n- Загрязнения и следы влаги |  | Потемнения, пятна, отслоения — проверить влагомером\n- Стены — вертикаль и плоскость | Отклонение от вертикали ≤ 2 мм/м, не более 4 мм на 3 м высоты. (PN-EN 1996-2; PN-B-10110) | Уровень | мм\n- Внутренние углы 90° | Угол 90° — допуск ±1°. (PN-EN 1996-2; PN-B-10110) | Угольник 90° | мм\n- Наружные углы |  | Лазерный уровень | мм\n- Акрил и примыкания\n- Шпаклёвка — качество и ровность\n## Пол и стяжка\n- Стяжка — ровность | Ровность стяжки ≤ 3 мм под рейкой 2 м. Разница уровней между смежными помещениями ≤ 5 мм. (PN-EN 13813; PN-B-10107) | Уровень, смотреть просветы | мм\n- Трещины, повреждения, загрязнения |  | Фонарик под углом\n- Влажность стяжки |  | Влагомер, особенно потемнения и пятна | %\n- Влажность штукатурки |  | Влагомер в подозрительных местах | %\n## Розетки и выключатели\n- Ровность установки, повреждения\n- Работоспособность\n- Напряжение в розетках |  | При наличии питания: тестер должен показать 220 V | В\n## Радиатор\n- Подключения, отсутствие влаги\n- Крепление и ровность установки |  | Уровень\n- Царапины и повреждения\n## Выводы воды и канализации\n- Выводы воды и канализации — повреждения\n- Уровни выводов |  | Рулетка и уровень, сверить с проектом | мм\n- Герметичность |  | Осмотреть соединения, нет ли следов влаги\n# Ванная\n## Выводы воды и канализации\n- Выводы воды и канализации — повреждения\n- Уровни выводов |  | Рулетка и уровень, сверить с проектом | мм\n- Герметичность |  | Осмотреть соединения, нет ли следов влаги\n- Вентиляция\n- Гидроизоляция (если выполнена застройщиком) | Мин. 2 слоя гидроизоляции. Армирующая лента на стыках пол–стена. Заход на стену: ≥ 15 см (ванна), ≥ 30 см (душ). (PN-EN 14891; ITB Instrukcja 447/2009)\n## Стены и потолок\n- Стены и потолок — неровности, полосы |  | Фонарик под углом вдоль поверхности\n- Царапины, трещины, повреждения |  | Фонарик под углом\n- Загрязнения и следы влаги |  | Потемнения, пятна, отслоения — проверить влагомером\n- Стены — вертикаль и плоскость | Отклонение от вертикали ≤ 2 мм/м, не более 4 мм на 3 м высоты. (PN-EN 1996-2; PN-B-10110) | Уровень | мм\n- Внутренние углы 90° | Угол 90° — допуск ±1°. (PN-EN 1996-2; PN-B-10110) | Угольник 90° | мм\n- Наружные углы |  | Лазерный уровень | мм\n- Акрил и примыкания\n- Шпаклёвка — качество и ровность\n## Пол и стяжка\n- Стяжка — ровность | Ровность стяжки ≤ 3 мм под рейкой 2 м. Разница уровней между смежными помещениями ≤ 5 мм. (PN-EN 13813; PN-B-10107) | Уровень, смотреть просветы | мм\n- Трещины, повреждения, загрязнения |  | Фонарик под углом\n- Влажность стяжки |  | Влагомер, особенно потемнения и пятна | %\n- Влажность штукатурки |  | Влагомер в подозрительных местах | %\n## Розетки и выключатели\n- Ровность установки, повреждения\n- Работоспособность\n- Напряжение в розетках |  | При наличии питания: тестер должен показать 220 V | В\n## Полотенцесушитель / радиатор\n- Подключения, отсутствие влаги\n- Крепление и ровность установки |  | Уровень\n- Царапины и повреждения\n# Комната 1\n## Окна\n- Стеклопакеты — царапины, точки, загрязнения внутри |  | Фонарик под углом, снаружи и изнутри\n- Рамы — царапины, сколы, загрязнения\n- Качество монтажа окон\n- Открывание, все режимы, плавность хода |  | Каждая створка во всех режимах, без заеданий\n- Примыкания откосов — плотность, трещины, пустоты |  | Аккуратно нажать рукой\n- Откосы — уровень |  | Механический уровень | мм\n- Наружные углы откосов |  | Лазерный уровень | мм\n- Подоконник\n## Стены и потолок\n- Стены и потолок — неровности, полосы |  | Фонарик под углом вдоль поверхности\n- Царапины, трещины, повреждения |  | Фонарик под углом\n- Загрязнения и следы влаги |  | Потемнения, пятна, отслоения — проверить влагомером\n- Стены — вертикаль и плоскость | Отклонение от вертикали ≤ 2 мм/м, не более 4 мм на 3 м высоты. (PN-EN 1996-2; PN-B-10110) | Уровень | мм\n- Внутренние углы 90° | Угол 90° — допуск ±1°. (PN-EN 1996-2; PN-B-10110) | Угольник 90° | мм\n- Наружные углы |  | Лазерный уровень | мм\n- Акрил и примыкания\n- Шпаклёвка — качество и ровность\n## Пол и стяжка\n- Стяжка — ровность | Ровность стяжки ≤ 3 мм под рейкой 2 м. Разница уровней между смежными помещениями ≤ 5 мм. (PN-EN 13813; PN-B-10107) | Уровень, смотреть просветы | мм\n- Трещины, повреждения, загрязнения |  | Фонарик под углом\n- Влажность стяжки |  | Влагомер, особенно потемнения и пятна | %\n- Влажность штукатурки |  | Влагомер в подозрительных местах | %\n## Розетки и выключатели\n- Ровность установки, повреждения\n- Работоспособность\n- Напряжение в розетках |  | При наличии питания: тестер должен показать 220 V | В\n## Радиатор\n- Подключения, отсутствие влаги\n- Крепление и ровность установки |  | Уровень\n- Царапины и повреждения\n# Комната 2\n## Окна\n- Стеклопакеты — царапины, точки, загрязнения внутри |  | Фонарик под углом, снаружи и изнутри\n- Рамы — царапины, сколы, загрязнения\n- Качество монтажа окон\n- Открывание, все режимы, плавность хода |  | Каждая створка во всех режимах, без заеданий\n- Примыкания откосов — плотность, трещины, пустоты |  | Аккуратно нажать рукой\n- Откосы — уровень |  | Механический уровень | мм\n- Наружные углы откосов |  | Лазерный уровень | мм\n- Подоконник\n## Стены и потолок\n- Стены и потолок — неровности, полосы |  | Фонарик под углом вдоль поверхности\n- Царапины, трещины, повреждения |  | Фонарик под углом\n- Загрязнения и следы влаги |  | Потемнения, пятна, отслоения — проверить влагомером\n- Стены — вертикаль и плоскость | Отклонение от вертикали ≤ 2 мм/м, не более 4 мм на 3 м высоты. (PN-EN 1996-2; PN-B-10110) | Уровень | мм\n- Внутренние углы 90° | Угол 90° — допуск ±1°. (PN-EN 1996-2; PN-B-10110) | Угольник 90° | мм\n- Наружные углы |  | Лазерный уровень | мм\n- Акрил и примыкания\n- Шпаклёвка — качество и ровность\n## Пол и стяжка\n- Стяжка — ровность | Ровность стяжки ≤ 3 мм под рейкой 2 м. Разница уровней между смежными помещениями ≤ 5 мм. (PN-EN 13813; PN-B-10107) | Уровень, смотреть просветы | мм\n- Трещины, повреждения, загрязнения |  | Фонарик под углом\n- Влажность стяжки |  | Влагомер, особенно потемнения и пятна | %\n- Влажность штукатурки |  | Влагомер в подозрительных местах | %\n## Розетки и выключатели\n- Ровность установки, повреждения\n- Работоспособность\n- Напряжение в розетках |  | При наличии питания: тестер должен показать 220 V | В\n## Радиатор\n- Подключения, отсутствие влаги\n- Крепление и ровность установки |  | Уровень\n- Царапины и повреждения\n# Балкон / лоджия\n## Покрытие\n- Уклон |  | Уровень: вода должна уходить от двери | мм\n- Плитка — трещины, сколы\n- Приклейка плитки |  | Простучать отвёрткой: глухой звук — пустота\n- Фуги\n## Перила и остекление\n- Перила — крепление, люфт |  | Покачать рукой\n- Остекление\n- Царапины и повреждения\n- Отлив и примыкания\n## Наружное освещение\n- Включение\n- Крепление светильника, повреждения\n# Видео и финал осмотра\n## Видеофиксация\n! Включить камеру 0.5 и медленно пройти всю квартиру: стены, потолки, полы, окна, розетки, выводы, щитки, санузлы\n## Финал осмотра\n! Все замечания показаны инспектору застройщика и внесены в протокол\n! Количество замечаний сверено с протоколом\n! Сделаны финальные фото и видео\n## Документы и счётчики\n- Показания счётчиков\n- Ключи и документы\n\n@rough|Внутренняя приёмка — черновые работы|internal\n# Общее по квартире\n## Демонтаж и конструкции\n- Демонтажные работы | Отходы сортируются и вывозятся по классификации строительных материалов. Опасные отходы — отдельно. (Ustawa o odpadach 2012; Art. 101a Prawa budowlanego)\n- Дверные проёмы | Допуск размера проёма: ±5 мм по ширине и высоте. Разница диагоналей ≤ 3 мм. (PN-ISO 286-1; WT 2021 §62)\n- Размеры возведённых конструкций | Отклонение от проекта: ±5 мм для стен, ±3 мм для перегородок. (PN-ISO 4464; PN-B-10110)\n- Вертикали и углы 90° | Отклонение от вертикали ≤ 2 мм/м, не более 4 мм на 3 м высоты. Угол 90° — допуск ±1°. (PN-EN 1996-2; PN-B-10110)\n- Стяжка — разница уровней | Ровность стяжки ≤ 3 мм под рейкой 2 м. Разница уровней между смежными помещениями ≤ 5 мм. (PN-EN 13813; PN-B-10107)\n## Электрощит\n- Подключение новых автоматов в щите | Автомат подбирается к сечению кабеля и нагрузке. Маркировка линий в щите. Момент затяжки клемм по спецификации производителя (обычно 0,5–2,5 Нм). Проверка защитного заземления PE. (PN-IEC 60364-4-43; PN-EN 60898-1; WT 2021 §180)\n# Кухня\n## Черновая электрика\n- Расположение выключателей и розеток | Высота выключателей: 110–140 см от пола; розеток: 20–40 см. Расстояние от угла ≥ 15 см. (PN-IEC 60364-7-701; WT 2021 §180)\n- Сечение кабелей | Мин. сечение для розеточных линий — 2,5 мм²; для линий освещения — 1,5 мм². (PN-HD 60364-5-52; PN-IEC 60364-4-43)\n- Выводы кабелей из стен | Трассы кабелей — вертикальные или горизонтальные. Расстояние от углов и дверных проёмов ≥ 10 см. (PN-IEC 60364-5-51; WT 2021 §180)\n- Выводы кабелей из потолка (освещение) | Допуск положения ввода ±2 см. Центровка в помещении или над зоной установки светильника. (PN-IEC 60364-5-52)\n- Интернет-кабели | Мин. категория Cat.6. Расстояние от силовых кабелей ≥ 5 см или экранирование. (PN-EN 50174-2; PN-EN 50173-1)\n- ТВ-кабели | Коаксиальный кабель 75 Ом (RVKL или RG-6). Затухание сигнала ≤ 8 dB/100 м при 862 МГц. (PN-EN 50083-1; PN-EN 50117)\n## Черновая гидравлика\n! Сделать сканирование помещения до закрытия коммуникаций\n- Расположение водорозеток и выводов канализации | Отклонение от проекта ≤ ±1 см. Расстояние между подачей и канализацией ≥ 20 мм. Выводы монтируются перпендикулярно стене для плотного прилегания декоративных чашек без зазоров. (PN-EN 806-2; PN-B-10720)\n- Уклон канализационных труб | Мин. уклон: Ø50 мм — 2,5 см/м.п.; Ø75 мм — 2,0 см/м.п.; Ø110 мм — 2,0 см/м.п. Оптимально: 2–3 см/м.п. (PN-EN 12056-2; PN-B-10735)\n- Проверка герметичности после переноса гидравлики | Гидравлическое испытание давлением: водопровод — 1,5× рабочего давления (мин. 0,6 МПа) в течение ≥ 30 мин без падения давления. Канализационные стыки — визуальный осмотр и проливной тест. (PN-EN 806-4; PN-B-10720; WT 2021 §120)\n# Ванная\n## Черновая электрика\n- Расположение выключателей и розеток | Высота выключателей: 110–140 см от пола; розеток: 20–40 см. Расстояние от угла ≥ 15 см. (PN-IEC 60364-7-701; WT 2021 §180)\n- Тёплый пол | Мощность нагревательного мата 80–180 Вт/м². Терморегулятор с датчиком пола. Отдельный автомат 16–20 А. (PN-IEC 60364-4-41; PN-HD 60364-7-753)\n- Выводы кабелей из потолка (освещение) | Допуск положения ввода ±2 см. Центровка в помещении или над зоной установки светильника. (PN-IEC 60364-5-52)\n## Черновая гидравлика\n! Сделать сканирование помещения до закрытия коммуникаций\n- Расположение водорозеток и выводов канализации | Отклонение от проекта ≤ ±1 см. Расстояние между подачей и канализацией ≥ 20 мм. Выводы монтируются перпендикулярно стене для плотного прилегания декоративных чашек без зазоров. (PN-EN 806-2; PN-B-10720)\n- Уклон канализационных труб | Мин. уклон: Ø50 мм — 2,5 см/м.п.; Ø75 мм — 2,0 см/м.п.; Ø110 мм — 2,0 см/м.п. Оптимально: 2–3 см/м.п. (PN-EN 12056-2; PN-B-10735)\n- Проверка герметичности после переноса гидравлики | Гидравлическое испытание давлением: водопровод — 1,5× рабочего давления (мин. 0,6 МПа) в течение ≥ 30 мин без падения давления. Канализационные стыки — визуальный осмотр и проливной тест. (PN-EN 806-4; PN-B-10720; WT 2021 §120)\n## Черновая сантехника\n! Сделать сканирование помещения до закрытия коммуникаций\n- Инсталляция — высота и привязки | Высота рамы ориентируется на метровую отметку от чистового пола, нанесённую на раме инсталляции. Стандартная высота подвесного унитаза: 41–42 см от чистового пола до верхнего края керамики (без крышки). Вывод водоснабжения: умывальник — 55–65 см; ванна — 50–60 см; душ — 90–110 см от пола. (PN-EN 806-4; PN-EN 997; WT 2021 §120)\n- Переделка канализации и монтаж трапа для душа | Трап устанавливается по уровню пола ±0 мм (не выступает над поверхностью). Уклон пола к трапу: мин. 1,5–2 % (1,5–2 см/м). Трап DN 50 или DN 70 по расходу. Герметизация примыкания к гидроизоляции. (PN-EN 1253-1; PN-EN 12056-2; ITB Instrukcja 447/2009)\n## Гидроизоляция и подготовка\n- Гидроизоляция, лента | Мин. 2 слоя гидроизоляции. Армирующая лента на стыках пол–стена. Заход на стену: ≥ 15 см (ванна), ≥ 30 см (душ). (PN-EN 14891; ITB Instrukcja 447/2009)\n- Шпаклёвка | Неровности основания ≤ 3 мм под рейкой 2 м. Адгезия шпаклёвки ≥ 0,3 МПа. Влажность основания \u003c 4 %. (PN-EN 13454; PN-EN 998-1)\n# Комната\n## Черновая электрика\n- Расположение выключателей и розеток | Высота выключателей: 110–140 см от пола; розеток: 20–40 см. Расстояние от угла ≥ 15 см. (PN-IEC 60364-7-701; WT 2021 §180)\n- Сечение кабелей | Мин. сечение для розеточных линий — 2,5 мм²; для линий освещения — 1,5 мм². (PN-HD 60364-5-52; PN-IEC 60364-4-43)\n- Выводы кабелей из потолка (освещение) | Допуск положения ввода ±2 см. Центровка в помещении или над зоной установки светильника. (PN-IEC 60364-5-52)\n## Конструкции\n- Размеры перегородок | Отклонение от проекта: ±5 мм для стен, ±3 мм для перегородок. (PN-ISO 4464; PN-B-10110)\n- Стяжка | Ровность стяжки ≤ 3 мм под рейкой 2 м. (PN-EN 13813; PN-B-10107)\n\n@tile|Внутренняя приёмка — плиточные и малярные работы|internal\n# Ванная\n## Плиточные работы\n- Качество уложенной плитки | Заполнение клеем ≥ 65 % площади (пол), ≥ 50 % (стены). Пустоты под плиткой — недопустимы. Проверка простукиванием. (PN-EN 12004; ITB Instrukcja 447/2009)\n- Отверстия в плитке | Края отверстий ровные, без сколов и трещин. Зазор между трубой и плиткой 2–5 мм. Отверстие перекрывается розеткой. (PN-EN 14411; EN 14411:2016)\n- Углы на плитке | Наружные углы: отклонение ≤ 1 мм. Применяются угловые профили или запилы 45°. Внутренние углы — силикон. (PN-EN 87; ITB 447/2009)\n- Запилы 45° | Точность запила ±0,5°. Зазор в стыке ≤ 0,5 мм. Плоскости смежных плиток — в одной плоскости ±1 мм. (PN-EN 14411; PN-ISO 10545-2)\n- Выводы кабелей из плитки | Отверстие подрезано ровно без сколов. Отступ от скрытой коробки ≤ 5 мм. Вывод отвесный. (PN-IEC 60364-5-51)\n- Профили подсветки | Паз для LED-профиля ровный (допуск ±1 мм). Профиль закреплён без щелей. Углы соединены правильно. (PN-EN 60598-1; PN-EN 55015)\n- Отступ подрезанной плитки от потолка | Мин. ширина подрезанной плитки ≥ 1/3 целой плитки (рекомендация ITB). Допустимый отступ от потолка до верхнего ряда плитки: ≤ высота одного ряда плитки + шов. Перекрывается потолочным плинтусом или профилем. Ровность верхнего края ±1 мм на 1 м. (ITB Instrukcja 447/2009; PN-EN 14411)\n## Затирка и силикон\n- Фуги | Заполнение шва фугой 100 % без пустот. Поверхность ровная. Цвет однородный по всей площади. Ширина шва ±0,5 мм от проекта. (PN-EN 13888; PN-EN 12004)\n- Силиконы | Шов однородный без разрывов, ширина 4–8 мм. Адгезия к керамике и сантехнике — без отставания. Цвет соответствует проекту. (PN-EN 15651-1; PN-EN ISO 11600)\n# Кухня\n## Фартук\n- Качество уложенной плитки | Заполнение клеем ≥ 50 % (стены). Пустоты под плиткой — недопустимы. Проверка простукиванием. (PN-EN 12004; ITB Instrukcja 447/2009)\n- Выводы кабелей из плитки | Отверстие подрезано ровно без сколов. Отступ от скрытой коробки ≤ 5 мм. Вывод отвесный. (PN-IEC 60364-5-51)\n# Комнаты\n## Малярные работы\n- Покраска / поклейка обоев | Ровность поверхности ≤ 2 мм под рейкой 2 м. Отсутствие потёков, пропусков, неровного тона. Обои: стыки незаметны под углом 60° при естественном освещении. Количество слоёв краски по спецификации производителя (обычно 2 слоя). Проверка углов и примыканий — без мазков и наплывов. (PN-EN 13300; PN-EN 15102)\n- Отбивка цветов | Стык разных цветов на одной стене, между стенами или между стеной и потолком — прямая линия, отклонение ≤ 1 мм на 1 м, не более 2 мм на всю длину стены. Перекрытие краски соседнего цвета — недопустимо. Проверка при естественном и искусственном боковом освещении. (PN-EN 13300; PN-EN 15102)\n- Потолок\n# Прихожая и коридор\n## Малярные работы\n- Покраска / поклейка обоев | Ровность поверхности ≤ 2 мм под рейкой 2 м. Отсутствие потёков, пропусков, неровного тона. (PN-EN 13300; PN-EN 15102)\n- Отбивка цветов | Отклонение ≤ 1 мм на 1 м, не более 2 мм на всю длину стены. (PN-EN 13300; PN-EN 15102)\n\n@final|Финальная приёмка перед сдачей клиенту|client\n# Ванная\n## Сантехника и фуги\n- Монтаж чистовой сантехники | Унитаз ровный (≤ 1 мм), сливной бачок без протечек. Умывальник: отклонение от горизонтали ≤ 2 мм. Проверка соединений на герметичность. (PN-EN 997; PN-EN 14688)\n- Угловые краны | Угловой кран полностью открывается и закрывается без усилий. Отсутствие протечек при рабочем давлении. Устанавливается на подмотке (льняная нить или тефлон) или прокладке. (PN-EN 13828; PN-EN 806-4)\n- Сифоны | Сифон установлен горизонтально или с мин. уклоном 2 см/м к выводу канализации. Гидрозатвор ≥ 50 мм. Отсутствие протечек под нагрузкой 3 л/мин. Доступ для прочистки. (PN-EN 274-1; PN-EN 12056-2)\n- Тумба с умывальником | Тумба ровная по горизонтали (≤ 1 мм/м). Крепление к стене — мин. 2 точки, дюбель в несущем основании. Дверцы/ящики открываются без заеданий. Расстояние от стены до фасада одинаковое по всей длине ±1 мм. (PN-EN 14688; WT 2021 §120)\n- Смесители на душ / ванну / умывальник | Смеситель установлен ровно (отклонение ±1°). Горячая слева, холодная справа. Отсутствие протечек в узлах подключения. Термостатический смеситель: проверка ограничителя температуры (мин. 38 °C, макс. 60 °C). (PN-EN 817; PN-EN 1111; WT 2021 §120)\n- Стекло для ванны / душа | Закалённое или многослойное безопасное стекло (VSG/ESG) толщиной ≥ 6 мм. Крепление профилей — без люфта. Герметизация стыков силиконом по всему периметру. Двери открываются/закрываются плавно, без заеданий. (PN-EN 12150-1; PN-EN ISO 12543-2; WT 2021 §308)\n- Силиконы | Шов однородный без разрывов, ширина 4–8 мм. Адгезия к керамике и сантехнике — без отставания. Цвет соответствует проекту. (PN-EN 15651-1; PN-EN ISO 11600)\n- Фуги | Заполнение шва фугой 100 % без пустот. Поверхность ровная. Цвет однородный по всей площади. Ширина шва ±0,5 мм от проекта. (PN-EN 13888; PN-EN 12004)\n- Зеркало (крепление, вертикаль и горизонталь)\n- Двери (повреждения, закрывание, ручка, замок)\n## Электрика и освещение\n- Проверка всех розеток / выключателей / терморегуляторов | Каждая розетка проверяется нагрузкой (тестер или прибор). Выключатели — переключение без искрения и заеданий. Терморегулятор подогрева пола: проверка включения/выключения нагревательного элемента. Отсутствие нагрева рамок и корпусов в рабочем режиме. (PN-IEC 60364-6; PN-EN 60669-1)\n- Монтаж светильников | Защитное заземление корпусов светильников. Момент затяжки клемм по спецификации. IP соответствует зоне (ванная: мин. IP44; душ: IP65). (PN-EN 60598-1; PN-HD 60364-7-701)\n# Кухня-гостиная\n## Сантехника и техника\n- Мойка, смеситель, сифон (протечки)\n- Подключение вытяжки и бытовой техники\n## Электрика и освещение\n- Проверка всех розеток / выключателей | Каждая розетка проверяется нагрузкой (тестер или прибор). Выключатели — переключение без искрения и заеданий. (PN-IEC 60364-6; PN-EN 60669-1)\n- Монтаж электрофурнитуры | Рамки ровные (отклонение ≤ 1 мм), плотно прилегают к стене. Расстояние между изделиями одинаковое ±2 мм. (PN-IEC 60669-1; PN-EN 60884-1)\n- Монтаж освещения | Защитное заземление корпусов светильников. Момент затяжки клемм по спецификации. (PN-EN 60598-1; PN-HD 60364-7-701)\n## Отделка\n- Покраска стен | Ровность поверхности ≤ 2 мм под рейкой 2 м. Отсутствие потёков, пропусков, неровного тона. (PN-EN 13300; PN-EN 15102)\n- Укладка ламината | Деформационный зазор от стен 8–12 мм. Разница уровней между смежными досками ≤ 0,15 мм. Ровность основания ≤ 3 мм/2 м. Замки без повреждений. (PN-EN 13329; EN 13329:2006+A1:2008)\n- Укладка кварцвинила SPC | Деформационный зазор от стен 5–8 мм. Разница уровней между панелями ≤ 0,1 мм. Ровность основания ≤ 2 мм/2 м. T ≥ +15 °C во время укладки. (PN-EN ISO 10582; EN ISO 10582:2012)\n- Монтаж плинтусов | Плотное прилегание к стене и полу (зазор ≤ 1 мм). Наружные и внутренние углы — запил или профили. Крепление каждые 50–60 см. Стыки между секциями ≤ 0,5 мм. (PN-EN 14041; PN-ISO 4463)\n- Окна (царапины)\n- Монтаж карнизов\n- Обратный монтаж радиаторов и вентрешёток | Радиатор установлен ровно (отклонение ≤ 2 мм/м). Крепление на всех штатных точках. Вентиляционная решётка закрывает отверстие полностью, крепление без люфта. Проверка тяги вентиляции. (PN-EN 442-1; PN-B-03430; WT 2021 §§150–153)\n# Комната\n## Отделка\n- Монтаж дверей | Зазор между полотном и полом: 8–12 мм (с покрытием). Отклонение от вертикали ≤ 1 мм/м. Замок и петли без заеданий. Диагонали коробки равны ±2 мм. (PN-EN 14351-1; WT 2021 §62)\n- Покраска стен | Ровность поверхности ≤ 2 мм под рейкой 2 м. Отсутствие потёков, пропусков, неровного тона. (PN-EN 13300; PN-EN 15102)\n- Монтаж плинтусов | Плотное прилегание к стене и полу (зазор ≤ 1 мм). Крепление каждые 50–60 см. Стыки между секциями ≤ 0,5 мм. (PN-EN 14041; PN-ISO 4463)\n- Окна и карнизы\n## Электрика и отопление\n- Монтаж электрофурнитуры | Рамки ровные (отклонение ≤ 1 мм), плотно прилегают к стене. Расстояние между изделиями одинаковое ±2 мм. (PN-IEC 60669-1; PN-EN 60884-1)\n- Обратный монтаж радиаторов и вентрешёток | Радиатор установлен ровно (отклонение ≤ 2 мм/м). Крепление на всех штатных точках. (PN-EN 442-1; PN-B-03430)\n# Прихожая\n## Отделка\n- Входная дверь (повреждения после ремонта)\n- Монтаж декоративных элементов | Крепление к несущим конструкциям или соответствующим дюбелям. Расстояния соответствуют проекту ±5 мм. (PN-B-02151; WT 2021)\n# Сдача объекта\n## Уборка и передача\n- Вывоз мусора | Строительные отходы классифицируются по кодам (группа 17). Вывоз в авторизованные пункты приёма. (Ustawa o odpadach 14.12.2012; Rozp. MKiS 2021)\n- Уборка | Поверхности без строительной пыли, остатков клея и материалов. Помещение готово к заселению. (WT 2021; BHP — Dz.U. 2003 nr 47 poz. 401)\n- Комплект документов для клиента\n";
+const PL_SRC = "Балкон / терраса\tBalkon / taras\nВанная\tŁazienka\nВентиляция\tWentylacja\nВертикали и углы 90°\tPiony i kąty 90°\nВходная дверь\tDrzwi wejściowe\nВходная дверь (повреждения после ремонта)\tDrzwi wejściowe (uszkodzenia po remoncie)\nВыводы воды и канализации\tWyprowadzenia wody i kanalizacji\nВыводы кабелей из плитки\tWyprowadzenia kabli z płytek\nВыводы кабелей из потолка (освещение)\tWyprowadzenia kabli z sufitu (oświetlenie)\nВыводы кабелей из стен\tWyprowadzenia kabli ze ścian\nВывоз мусора\tWywóz gruzu i odpadów\nГидроизоляция (если выполнена застройщиком)\tHydroizolacja (jeśli wykonana przez dewelopera)\nГидроизоляция и подготовка\tHydroizolacja i przygotowanie\nГидроизоляция, лента\tHydroizolacja, taśma\nДвери (повреждения, закрывание, ручка, замок)\tDrzwi (uszkodzenia, domykanie, klamka, zamek)\nДвери и окна\tDrzwi i okna\nДверные проёмы\tOtwory drzwiowe\nДемонтаж и конструкции\tRozbiórki i konstrukcje\nДемонтажные работы\tPrace rozbiórkowe\nДокументы и счётчики\tDokumenty i liczniki\nЗапилы 45°\tSzlify 45°\nЗатирка и силикон\tFugi i silikon\nЗвонок и домофон\tDzwonek i domofon\nЗеркало (крепление, вертикаль и горизонталь)\tLustro (mocowanie, pion i poziom)\nИнженерия\tInstalacje\nИнсталляция — высота и привязки\tStelaż podtynkowy — wysokość i rozmieszczenie\nИнтернет-кабели\tKable internetowe\nКачество уложенной плитки\tJakość ułożenia płytek\nКлючи и документы\tKlucze i dokumenty\nКомната\tPokój\nКомната 1\tPokój 1\nКомната 2\tPokój 2\nКомнаты\tPokoje\nКомплект документов для клиента\tKomplet dokumentów dla klienta\nКонструкции\tKonstrukcje\nКухня\tKuchnia\nКухня-гостиная\tSalon z aneksem kuchennym\nМалярные работы\tPrace malarskie\nМойка, смеситель, сифон (протечки)\tZlew, bateria, syfon (brak przecieków)\nМонтаж дверей\tMontaż drzwi\nМонтаж декоративных элементов\tMontaż elementów dekoracyjnych\nМонтаж карнизов\tMontaż karniszy\nМонтаж освещения\tMontaż oświetlenia\nМонтаж плинтусов\tMontaż listew przypodłogowych\nМонтаж светильников\tMontaż opraw oświetleniowych\nМонтаж чистовой сантехники\tBiały montaż\nМонтаж электрофурнитуры\tMontaż osprzętu elektrycznego\nОбратный монтаж радиаторов и вентрешёток\tPonowny montaż grzejników i kratek wentylacyjnych\nОбщее\tOgólne\nОбщее по квартире\tCałe mieszkanie\nОграждение\tBalustrada\nОкна\tOkna\nОкна (царапины)\tOkna (zarysowania)\nОкна (царапины, работа створок)\tOkna (zarysowania, działanie skrzydeł)\nОкна и балконная дверь\tOkna i drzwi balkonowe\nОкна и карнизы\tOkna i karnisze\nОтбивка цветов\tLinie podziału kolorów\nОтверстия в плитке\tOtwory w płytkach\nОтделка\tWykończenie\nОткосы и подоконники\tOścieża i parapety\nОтлив и примыкания\tObróbki blacharskie i połączenia\nОтступ подрезанной плитки от потолка\tDocięcie płytek przy suficie\nПередача\tPrzekazanie\nПеределка канализации и монтаж трапа для душа\tPrzeróbka kanalizacji i montaż odpływu liniowego\nПлиточные работы\tPrace glazurnicze\nПодключение вытяжки и бытовой техники\tPodłączenie okapu i AGD\nПодключение новых автоматов в щите\tPodłączenie nowych zabezpieczeń w rozdzielnicy\nПодоконник и откосы\tParapet i ościeża\nПоказания счётчиков\tStany liczników\nПокраска / поклейка обоев\tMalowanie / tapetowanie\nПокраска стен\tMalowanie ścian\nПокрытие пола и уклон\tPosadzka i spadek\nПолотенцесушитель / радиатор\tGrzejnik łazienkowy / grzejnik\nПотолок\tSufit\nПрихожая\tPrzedpokój\nПрихожая и коридор\tPrzedpokój i korytarz\nПроверка всех розеток / выключателей\tSprawdzenie wszystkich gniazd / włączników\nПроверка всех розеток / выключателей / терморегуляторов\tSprawdzenie wszystkich gniazd / włączników / termostatów\nПроверка герметичности после переноса гидравлики\tPróba szczelności po przeniesieniu instalacji\nПрофили подсветки\tProfile oświetlenia LED\nРадиатор (крепление, протечки, завоздушенность)\tGrzejnik (mocowanie, brak przecieków, odpowietrzenie)\nРазмеры возведённых конструкций\tWymiary wykonanych konstrukcji\nРазмеры перегородок\tWymiary ścianek działowych\nРасположение водорозеток и выводов канализации\tRozmieszczenie podejść wodnych i kanalizacyjnych\nРасположение выключателей и розеток\tRozmieszczenie włączników i gniazd\nРозетки и выключатели\tGniazda i włączniki\nРозетки и освещение\tGniazda i oświetlenie\nРозетки, выключатели, освещение\tGniazda, włączniki, oświetlenie\nСантехника и техника\tInstalacja wod-kan i AGD\nСантехника и фуги\tArmatura i fugi\nСдача объекта\tOdbiór obiektu\nСечение кабелей\tPrzekrój przewodów\nСиликоны\tSilikony\nСифоны\tSyfony\nСлаботочка (интернет, ТВ, домофон)\tInstalacja niskoprądowa (internet, TV, domofon)\nСмесители на душ / ванну / умывальник\tBaterie prysznicowe / wannowe / umywalkowe\nСтекло для ванны / душа\tSzkło wannowe / kabina prysznicowa\nСтены и пол\tŚciany i podłoga\nСтены — вертикаль и плоскость\tŚciany — pion i płaszczyzna\nСтены — геометрия\tŚciany — geometria\nСтены, пол, потолок\tŚciany, podłoga, sufit\nСтяжка\tWylewka\nСтяжка — разница уровней\tWylewka — różnica poziomów\nТВ-кабели\tKable TV\nТумба с умывальником\tSzafka z umywalką\nТёплый пол\tOgrzewanie podłogowe\nУборка\tSprzątanie\nУборка и передача\tSprzątanie i przekazanie\nУгловые краны\tZawory kątowe\nУглы на плитке\tNarożniki płytek\nУкладка кварцвинила SPC\tUkładanie paneli SPC\nУкладка ламината\tUkładanie paneli laminowanych\nУклон канализационных труб\tSpadek rur kanalizacyjnych\nФартук\tFartuch kuchenny\nФуги\tFugi\nЧерновая гидравлика\tInstalacja wod-kan (etap surowy)\nЧерновая сантехника\tHydraulika (etap surowy)\nЧерновая электрика\tInstalacja elektryczna (etap surowy)\nШпаклёвка\tSzpachlowanie\nЭлектрика\tElektryka\nЭлектрика и освещение\tElektryka i oświetlenie\nЭлектрика и отопление\tElektryka i ogrzewanie\nЭлектрощит\tRozdzielnica elektryczna\nПриёмка квартиры от застройщика\tOdbiór mieszkania od dewelopera\nВнутренняя приёмка — черновые работы\tOdbiór wewnętrzny — prace surowe\nВнутренняя приёмка — плиточные и малярные работы\tOdbiór wewnętrzny — prace glazurnicze i malarskie\nФинальная приёмка перед сдачей клиенту\tOdbiór końcowy przed przekazaniem klientowi\nВыводы кабелей в плитке\tWyprowadzenia kabli w płytkach\nВыводы под освещение\tWyprowadzenia pod oświetlenie\nВыводы под освещение на потолке\tWyprowadzenia pod oświetlenie na suficie\nГидроизоляция и лента\tHydroizolacja i taśma\nЗапил наружных углов 45°\tSzlif narożników zewnętrznych 45°\nЗатирка\tFugowanie\nИнтернет и ТВ кабели\tKable internetowe i TV\nКачество укладки\tJakość ułożenia\nКачество укладки фартука\tJakość ułożenia fartucha\nНаружные углы\tNarożniki zewnętrzne\nОпрессовка\tPróba ciśnieniowa\nОпрессовка после переноса\tPróba ciśnieniowa po przeniesieniu\nОтверстия под розетки\tOtwory pod gniazda\nПерегородки\tŚcianki działowe\nПодключение новых автоматов\tPodłączenie nowych zabezpieczeń\nПодрезка у потолка\tDocięcie przy suficie\nПокраска / обои\tMalowanie / tapety\nРаскладка и швы\tRozkład płytek i fugi\nРозетки и выключатели — расположение\tGniazda i włączniki — rozmieszczenie\nСантехника\tInstalacja wod-kan\nСиликон\tSilikon\nСтяжка — перепады\tWylewka — różnice poziomów\nТрап для душа\tOdpływ prysznicowy\nТрассы кабелей\tTrasy przewodów\nУглы и примыкания\tNarożniki i połączenia\nУклон канализации\tSpadek kanalizacji\nШпаклёвка / выравнивание\tSzpachlowanie / wyrównanie\nТумба с раковиной\tSzafka z umywalką\nСмесители\tBaterie\nСтекло душа / ванны\tKabina prysznicowa / parawan wannowy\nВанна / поддон\tWanna / brodzik\nЧистовая сантехника\tBiały montaż\nМойка, смеситель, сифон\tZlew, bateria, syfon\nПодключение вытяжки и техники\tPodłączenie okapu i AGD\nОсвещение\tOświetlenie\nСтены — покраска\tŚciany — malowanie\nЛаминат / SPC\tPanele laminowane / SPC\nПлинтусы\tListwy przypodłogowe\nКарнизы\tKarnisze\nРадиатор\tGrzejnik\nРадиаторы\tGrzejniki\nДвери\tDrzwi\nПол и плинтусы\tPodłoga i listwy\nРозетки, выключатели, свет\tGniazda, włączniki, światło\nРадиатор и вентрешётки\tGrzejnik i kratki wentylacyjne\nСтены, пол, плинтусы\tŚciany, podłoga, listwy\nДекоративные элементы\tElementy dekoracyjne\nКомплект документов\tKomplet dokumentów\nРозетки, выключатели, терморегулятор\tGniazda, włączniki, termostat\nПлитка и затирка\tPłytki i fugi\nЗеркало\tLustro\nСлаботочка\tInstalacja niskoprądowa\nГидроизоляция\tHydroizolacja\nСтяжка и уклон\tWylewka i spadek\nОкна и откосы\tOkna i ościeża\nПодоконник\tParapet\nРозетки\tGniazda\nВыключатели\tWłączniki\nСантехника и техника\tInstalacja wod-kan i AGD\nДокументы\tDokumenty\nРаботы\tPrace\nПомещение\tPomieszczenie\nНовое помещение\tNowe pomieszczenie\nВид работ\tRodzaj prac\nНовая позиция\tNowa pozycja\nСделать сканирование помещения до закрытия коммуникаций\tWykonać skan pomieszczenia przed zakryciem instalacji\nСделать сканирование помещения\tWykonać skan pomieszczenia\nПеред осмотром\tPrzed oględzinami\nИнструменты\tNarzędzia\nФонарик\tLatarka\nЛазерный уровень\tPoziomica laserowa\nМеханический уровень\tPoziomica\nУгольник 90°\tKątownik 90°\nМалярная лента\tTaśma malarska\nВлагомер\tWilgotnościomierz\nТестер розеток / индикатор напряжения\tTester gniazd / wskaźnik napięcia\nОтвёртка (простукивание плитки)\tŚrubokręt (opukiwanie płytek)\nТелефон с камерой\tTelefon z aparatem\nПолотно двери — царапины, повреждения\tSkrzydło drzwi — zarysowania, uszkodzenia\nПортал / коробка\tOścieżnica\nЗамок и ручки\tZamek i klamki\nПлавность закрывания\tPłynność zamykania\nАккуратность монтажа, повреждения\tStaranność montażu, uszkodzenia\nЗаглушки\tZaślepki\nПодписи автоматов\tOpisy zabezpieczeń\nТелетехнический щит\tSkrzynka teletechniczna\nИнтернет-выводы и обжим\tGniazda internetowe i zaciśnięcie wtyków\nПитание роутера\tZasilanie routera\nСостояние оборудования\tStan urządzeń\nСтены и потолок\tŚciany i sufit\nСтены и потолок — неровности, полосы\tŚciany i sufit — nierówności, smugi\nЦарапины, трещины, повреждения\tZarysowania, pęknięcia, uszkodzenia\nЗагрязнения и следы влаги\tZabrudzenia i ślady wilgoci\nВнутренние углы 90°\tNarożniki wewnętrzne 90°\nАкрил и примыкания\tAkryl i połączenia\nШпаклёвка — качество и ровность\tGładź — jakość i równość\nПол и стяжка\tPodłoga i wylewka\nСтяжка — ровность\tWylewka — równość\nТрещины, повреждения, загрязнения\tPęknięcia, uszkodzenia, zabrudzenia\nВлажность стяжки\tWilgotność wylewki\nВлажность штукатурки\tWilgotność tynku\nРовность установки, повреждения\tRówność montażu, uszkodzenia\nРаботоспособность\tDziałanie\nНапряжение в розетках\tNapięcie w gniazdach\nСтеклопакеты — царапины, точки, загрязнения внутри\tSzyby zespolone — zarysowania, punkty, zabrudzenia wewnątrz\nРамы — царапины, сколы, загрязнения\tRamy — zarysowania, odpryski, zabrudzenia\nКачество монтажа окон\tJakość montażu okien\nОткрывание, все режимы, плавность хода\tOtwieranie, wszystkie tryby, płynność pracy\nПримыкания откосов — плотность, трещины, пустоты\tPołączenia ościeży — szczelność, pęknięcia, pustki\nОткосы — уровень\tOścieża — pion i poziom\nНаружные углы откосов\tNarożniki zewnętrzne ościeży\nПодключения, отсутствие влаги\tPodłączenia, brak wilgoci\nКрепление и ровность установки\tMocowanie i równość montażu\nЦарапины и повреждения\tZarysowania i uszkodzenia\nВыводы воды и канализации — повреждения\tPodejścia wodne i kanalizacyjne — uszkodzenia\nУровни выводов\tWysokości podejść\nГерметичность\tSzczelność\nБалкон / лоджия\tBalkon / loggia\nПокрытие\tNawierzchnia\nУклон\tSpadek\nПлитка — трещины, сколы\tPłytki — pęknięcia, odpryski\nПриклейка плитки\tPrzyczepność płytek\nПерила и остекление\tBalustrada i przeszklenie\nПерила — крепление, люфт\tBalustrada — mocowanie, luzy\nОстекление\tPrzeszklenie\nНаружное освещение\tOświetlenie zewnętrzne\nВключение\tWłączanie\nКрепление светильника, повреждения\tMocowanie oprawy, uszkodzenia\nВидео и финал осмотра\tNagranie wideo i zakończenie oględzin\nВидеофиксация\tNagranie wideo\nВключить камеру 0.5 и медленно пройти всю квартиру: стены, потолки, полы, окна, розетки, выводы, щитки, санузлы\tWłączyć kamerę 0.5 i powoli przejść całe mieszkanie: ściany, sufity, podłogi, okna, gniazda, podejścia, rozdzielnice, łazienki\nФинал осмотра\tZakończenie oględzin\nВсе замечания показаны инспектору застройщика и внесены в протокол\tWszystkie usterki pokazano inspektorowi dewelopera i wpisano do protokołu\nКоличество замечаний сверено с протоколом\tLiczba usterek zgodna z protokołem\nСделаны финальные фото и видео\tWykonano końcowe zdjęcia i wideo\n";
+const TYPES = {}; // id -> {id,name,audience,rooms}
+(function parse() {
+    let t, r, s;
+    TEMPLATE_SRC.split("\n").forEach(line => {
+        line = line.trim();
+        if (!line)
+            return;
+        if (line[0] === "@") {
+            const [id, name, aud] = line.slice(1).split("|");
+            t = TYPES[id] = { id, name, audience: aud, rooms: [] };
+            return;
+        }
+        if (line.startsWith("## ")) {
+            s = { id: uid(), name: line.slice(3), items: [], reminders: [] };
+            r.sections.push(s);
+            return;
+        }
+        if (line.startsWith("!? ")) {
+            s.reminders.push({ id: uid(), text: line.slice(3).trim(), soft: true });
+            return;
+        }
+        if (line.startsWith("! ")) {
+            s.reminders.push({ id: uid(), text: line.slice(2).trim() });
+            return;
+        }
+        if (line.startsWith("# ")) {
+            r = { id: uid(), name: line.slice(2), sections: [] };
+            t.rooms.push(r);
+            return;
+        }
+        if (line.startsWith("- ")) {
+            const [ti, tol, hint, unit] = line.slice(2).split("|").map(x => x.trim());
+            const it = { id: uid(), title: ti, tol: tol || "" };
+            if (hint)
+                it.hint = hint;
+            if (unit)
+                it.unit = unit;
+            s.items.push(it);
+        }
+    });
+})();
+const TYPE_ORDER = ["dev", "rough", "tile", "final"];
+const STATUS = { open: "Открыто", work: "В работе", fixed: "Исправлено, ждёт повторной проверки", closed: "Проверено, закрыто" };
+const MARK = { ok: "Принято", bad: "Замечание", star: "Отлично", na: "Не применимо" };
+const ROLE = { foreman: "Прораб", worker: "Рабочий", sub: "Подрядчик" };
+function uid() { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
+function esc(s) { return String(s !== null && s !== void 0 ? s : "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function today() { const d = new Date(); return d.toISOString().slice(0, 10); }
+function addDays(iso, n) { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+function fmtD(iso) { if (!iso)
+    return "—"; const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}.${m}.${y}`; }
+function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+function safeUrl(u) { u = String(u || ""); return (u.startsWith("https://") || u.startsWith("/_blob/") || u.startsWith("data:image/") || u.startsWith("blob:")) ? u : ""; }
+const photoCache = {};
+/* photo refs: {id,url}; url is a web URL, a data: URL, or "idb:<id>" for blobs kept in IndexedDB */
+function photoSrc(p) { const u = String(p && p.url || ""); if (u.startsWith("idb:")) {
+    const id = u.slice(4);
+    if (photoCache[id])
+        return photoCache[id];
+    loadPhoto(id);
+    return "";
+} return safeUrl(u); }
+function loadPhoto(id) { if (photoCache[id] !== undefined)
+    return; photoCache[id] = ""; Local.getPhoto(id).then(b => { if (!b)
+    return; const u = URL.createObjectURL(b); photoCache[id] = u; document.querySelectorAll('img[data-pid="' + id + '"]').forEach(i => { i.src = u; }); }).catch(() => { }); }
+async function photoUrlAsync(p) { const u = String(p && p.url || ""); if (u.startsWith("idb:")) {
+    const id = u.slice(4);
+    if (photoCache[id])
+        return photoCache[id];
+    const b = await Local.getPhoto(id);
+    if (!b)
+        return "";
+    photoCache[id] = URL.createObjectURL(b);
+    return photoCache[id];
+} return safeUrl(u); }
+function imgTag(p, alt) { const u = String(p && p.url || ""); const pid = u.startsWith("idb:") ? u.slice(4) : ""; return `<img src="${esc(photoSrc(p))}"${pid ? ` data-pid="${esc(pid)}"` : ""} alt="${esc(alt || "")}" loading="lazy">`; }
+function lsGet(k, d) { try {
+    const v = localStorage.getItem(k);
+    return v == null ? d : JSON.parse(v);
+}
+catch (_a) {
+    return d;
+} }
+function lsSet(k, v) { try {
+    localStorage.setItem(k, JSON.stringify(v));
+}
+catch (_a) { } }
+function deepMerge(a, b) { const o = Array.isArray(a) || typeof a !== "object" || a == null ? {} : a; for (const k in b) {
+    const v = b[k];
+    if (v && typeof v === "object" && !Array.isArray(v) && o[k] && typeof o[k] === "object" && !Array.isArray(o[k]))
+        o[k] = deepMerge(o[k], v);
+    else
+        o[k] = clone(v);
+} return o; }
+/* ---------- storage ----------
+   The app talks to storage only through write()/remove()/savePhoto() and the in-memory `store`.
+   Two adapters exist today:
+   - Local: IndexedDB on this device (standalone file, or any browser without the shared database);
+   - Claude shared DB: used automatically when the page runs as a claude.ai artifact with database access.
+   A future server adapter (REST/ERP Foremen/Bitrix24) implements the same calls: load all collections,
+   set/merge/delete a document, store a photo blob and return {id,url}. */
+const COLLS = ["objects", "acts", "templates", "cfg"];
+const store = { objects: {}, acts: {}, templates: {}, cfg: {} };
+const B = { db: null, assets: null, dl: null, mode: "loading", queues: {}, persist: true };
+const Local = {
+    db: null,
+    open() {
+        return new Promise((res, rej) => {
+            if (!window.indexedDB)
+                return rej(new Error("no idb"));
+            const rq = indexedDB.open("foremen-acts", 1);
+            rq.onupgradeneeded = () => { const d = rq.result; COLLS.concat(["photos"]).forEach(c => { if (!d.objectStoreNames.contains(c))
+                d.createObjectStore(c); }); };
+            rq.onsuccess = () => res(rq.result);
+            rq.onerror = () => rej(rq.error);
+            rq.onblocked = () => rej(new Error("blocked"));
+        });
+    },
+    req(st, mode, fn) { return new Promise((res, rej) => { if (!this.db)
+        return rej(new Error("no db")); const t = this.db.transaction(st, mode); const r = fn(t.objectStore(st)); t.oncomplete = () => res(r ? r.result : undefined); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); },
+    async loadAll() { const out = {}; for (const c of COLLS) {
+        out[c] = {};
+        await new Promise((res, rej) => { const rq = this.db.transaction(c).objectStore(c).openCursor(); rq.onsuccess = () => { const cur = rq.result; if (cur) {
+            out[c][cur.key] = cur.value;
+            cur.continue();
+        }
+        else
+            res(); }; rq.onerror = () => rej(rq.error); });
+    } return out; },
+    put(c, id, doc) { return this.req(c, "readwrite", os => os.put(doc, id)); },
+    del(c, id) { return this.req(c, "readwrite", os => os.delete(id)); },
+    async putPhoto(blob) { const id = "p" + uid(); await this.req("photos", "readwrite", os => os.put(blob, id)); return { id, url: "idb:" + id }; },
+    getPhoto(id) { return this.req("photos", "readonly", os => os.get(id)); },
+    delPhoto(id) { return this.req("photos", "readwrite", os => os.delete(id)); }
+};
+async function goLocal() {
+    B.mode = "local";
+    B.db = null;
+    B.assets = null;
+    try {
+        Local.db = await Local.open();
+        const all = await Local.loadAll();
+        const empty = COLLS.every(c => !Object.keys(all[c]).length);
+        const legacy = lsGet("fm-acts-store", null);
+        if (empty && legacy) { // one-time move of data saved by the previous version (localStorage) into IndexedDB
+            for (const c of COLLS)
+                for (const id in (legacy[c] || {})) {
+                    all[c][id] = legacy[c][id];
+                    await Local.put(c, id, legacy[c][id]);
+                }
+            toast("Данные перенесены в новое хранилище");
+        }
+        COLLS.forEach(c => { store[c] = all[c]; });
+        if (navigator.storage && navigator.storage.persist)
+            navigator.storage.persist().catch(() => { });
+    }
+    catch (e) {
+        B.persist = false;
+        Local.db = null;
+        const legacy = lsGet("fm-acts-store", null);
+        if (legacy)
+            COLLS.forEach(c => { store[c] = legacy[c] || {}; });
+    }
+    afterData();
+}
+async function initBackend() {
+    const C = window.claude;
+    const get = n => { try {
+        return Promise.race([Promise.resolve(C.use(n)), new Promise(r => setTimeout(() => r(null), 8000))]).catch(() => null);
+    }
+    catch (e) {
+        return Promise.resolve(null);
+    } };
+    if (C && typeof C.use === "function") {
+        const r = await Promise.all([get("db"), get("assets"), get("downloads")]);
+        B.db = r[0];
+        B.assets = r[1];
+        B.dl = r[2];
+        get("sample").then(x => { B.sample = x; if (x && S.view === "reports")
+            render(); });
+    }
+    if (!B.db) {
+        await goLocal();
+        return;
+    }
+    B.mode = "db";
+    try {
+        Local.db = await Local.open();
+    }
+    catch (e) { }
+    let got = 0;
+    const sub = coll => { try {
+        B.db.collection(coll).onSnapshot(s => { got++; const m = {}; s.docs.forEach(d => m[d.id] = clone(d.data())); store[coll] = m; afterData(); }, e => { toast("База недоступна: " + (e && e.code || "")); if (!got)
+            goLocal(); });
+    }
+    catch (e) {
+        if (!got)
+            goLocal();
+    } };
+    COLLS.forEach(sub);
+    setTimeout(() => { if (!S.loaded) {
+        toast("База не отвечает, работаю без синхронизации");
+        afterData();
+    } }, 10000);
+}
+function afterData() {
+    S.loaded = true;
+    if (!S.objId || !store.objects[S.objId]) {
+        const ids = sortedObjects().map(o => o.id);
+        S.objId = ids.includes(lsGet("fm-obj", "")) ? lsGet("fm-obj", "") : (ids[0] || "");
+    }
+    render();
+}
+function queue(key, fn) { B.queues[key] = (B.queues[key] || Promise.resolve()).then(fn); return B.queues[key]; }
+function write(coll, id, data, merge) {
+    store[coll][id] = merge ? deepMerge(clone(store[coll][id]) || {}, data) : clone(data);
+    render();
+    const key = coll + "/" + id;
+    if (B.mode === "local") {
+        if (!Local.db)
+            return Promise.resolve();
+        return queue(key, () => Local.put(coll, id, clone(store[coll][id]))).catch(e => toast("Не сохранилось на устройстве: " + (e && e.name || "ошибка")));
+    }
+    if (B.mode !== "db")
+        return Promise.resolve();
+    const ref = B.db.doc(key);
+    return queue(key, () => (merge ? ref.update(data) : ref.set(clone(store[coll][id])))).catch(e => {
+        if (e && e.code === "invalid_argument" && merge) {
+            return ref.set(clone(store[coll][id]));
+        }
+        toast(e && e.code === "quota_exceeded" ? "Хранилище заполнено, удалите старые объекты" : "Не сохранилось: " + (e && e.code || "ошибка"));
+    });
+}
+function remove(coll, id) {
+    delete store[coll][id];
+    render();
+    if (B.mode === "local" && Local.db)
+        queue(coll + "/" + id, () => Local.del(coll, id)).catch(() => toast("Не удалилось"));
+    if (B.mode === "db")
+        B.db.doc(coll + "/" + id).delete().catch(() => toast("Не удалилось"));
+}
+async function saveFile(filename, blob) {
+    filename = filename.replace(/[\\/:*?"<>|]/g, " ");
+    if (B.dl) {
+        try {
+            await B.dl.save({ filename, data: blob });
+            toast("Файл сохранён");
+        }
+        catch (e) {
+            toast(e && e.code === "declined" ? "Сохранение отменено" : "Не удалось сохранить: " + (e && e.code || ""));
+        }
+        return;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+function blobToDataURL(b) { return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); }
+async function dataURLToBlob(u) { return await (await fetch(u)).blob(); }
+function photoRefs() { const out = []; Object.values(store.acts).forEach(a => Object.values(a.results || {}).forEach(r => ["photos", "after"].forEach(l => (r[l] || []).forEach(p => out.push(p))))); return out; }
+async function exportBackup() {
+    toast("Собираю резервную копию…");
+    const photos = {};
+    for (const p of photoRefs()) {
+        if (photos[p.url])
+            continue;
+        try {
+            const u = await photoUrlAsync(p);
+            if (!u)
+                continue;
+            photos[p.url] = u.startsWith("data:") ? u : await blobToDataURL(await (await fetch(u)).blob());
+        }
+        catch (e) { }
+    }
+    const data = { app: "foremen-acts", format: 1, exportedAt: new Date().toISOString(), collections: clone(store), photos };
+    await saveFile(`Foremen акты резервная копия ${fmtD(today())}.json`, new Blob([JSON.stringify(data)], { type: "application/json" }));
+}
+async function importBackup(file) {
+    let data;
+    try {
+        data = JSON.parse(await file.text());
+    }
+    catch (e) {
+        toast("Это не файл резервной копии");
+        return;
+    }
+    if (!data || data.app !== "foremen-acts" || !data.collections) {
+        toast("Это не файл резервной копии Foremen");
+        return;
+    }
+    const c = data.collections, n = Object.keys(c.acts || {}).length, o = Object.keys(c.objects || {}).length;
+    dialog(`<h2>Восстановить из копии?</h2><p>В копии объектов: ${o}, актов: ${n}, фото: ${Object.keys(data.photos || {}).length}. Объекты и акты с теми же номерами будут заменены версией из копии, остальные останутся.</p>`, () => {
+        (async () => {
+            toast("Восстанавливаю…");
+            const map = {};
+            for (const url in (data.photos || {})) {
+                try {
+                    map[url] = await savePhoto(await dataURLToBlob(data.photos[url]));
+                }
+                catch (e) { }
+            }
+            const fix = arr => (arr || []).map(p => map[p.url] ? map[p.url] : p);
+            for (const coll of COLLS)
+                for (const id in (c[coll] || {})) {
+                    const doc = clone(c[coll][id]);
+                    if (coll === "acts")
+                        for (const k in (doc.results || {})) {
+                            const r = doc.results[k];
+                            if (r.photos)
+                                r.photos = fix(r.photos);
+                            if (r.after)
+                                r.after = fix(r.after);
+                        }
+                    await write(coll, id, doc, false);
+                }
+            afterData();
+            toast("Резервная копия восстановлена");
+        })();
+    });
+}
+async function prepImage(file, max = 1600, q = .8) {
+    const url = URL.createObjectURL(file);
+    try {
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+        const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * k);
+        c.height = Math.round(img.naturalHeight * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        return await new Promise(r => c.toBlob(r, "image/jpeg", q));
+    }
+    finally {
+        URL.revokeObjectURL(url);
+    }
+}
+async function savePhoto(blob) {
+    if (B.assets) {
+        const r = await B.assets.upload(blob, { type: "image/jpeg" });
+        return { id: r.id, url: r.url };
+    }
+    if (Local.db && B.mode === "local")
+        return await Local.putPhoto(blob);
+    const small = blob.size > 350000 ? await prepImage(new File([blob], "x.jpg"), 900, .7) : blob;
+    return { id: "local-" + uid(), url: await blobToDataURL(small) };
+}
+/* ---------- state ---------- */
+const S = { loaded: false, view: lsGet("fm-view", "acts"), objId: "", actId: "", open: {}, sel: {}, f: { act: "", status: "active", who: "", room: "" }, rep: { act: "", aud: "client", who: "", lang: "pl" }, tpl: "dev", fix: {}, collapsed: {}, undo: null, me: lsGet("fm-me", "") };
+function sortedObjects() { return Object.entries(store.objects).map(([id, o]) => (Object.assign(Object.assign({}, o), { id }))).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")); }
+function actsOf(objId) { return Object.entries(store.acts).map(([id, a]) => (Object.assign(Object.assign({}, a), { id }))).filter(a => a.objectId === objId).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || "")); }
+function team() { return (store.cfg.team && store.cfg.team.people) || []; }
+function personName(id) { const p = team().find(p => p.id === id); return p ? p.name : ""; }
+function tplFor(type) { const t = store.templates[type]; return t && t.rooms ? Object.assign(Object.assign({}, TYPES[type]), t) : TYPES[type]; }
+function rkey(roomId, itemId) { return roomId + "_" + itemId; }
+function walk(act, fn) { (act.rooms || []).forEach(room => (room.sections || []).forEach(sec => (sec.items || []).forEach(it => fn(room, sec, it, (act.results || {})[rkey(room.id, it.id)] || {})))); }
+function defStatus(act, r) { return r.status || (act.status === "confirmed" ? "work" : "open"); }
+function isLate(act, r) { const st = defStatus(act, r); return r.due && r.due < today() && (st === "open" || st === "work"); }
+function stats(act) { let n = 0, ok = 0, bad = 0, star = 0, na = 0; walk(act, (rm, s, it, r) => { n++; if (r.mark === "ok")
+    ok++; if (r.mark === "bad")
+    bad++; if (r.mark === "star")
+    star++; if (r.mark === "na")
+    na++; }); return { n, ok, bad, star, na, done: ok + bad + star + na }; }
+function remKey(roomId, remId) { return roomId + "_" + remId; }
+function reminders(act) { const out = []; (act.rooms || []).forEach(room => (room.sections || []).forEach(sec => (sec.reminders || []).filter(rm => !rm.soft).forEach(rm => out.push({ room, sec, rm, done: ((act.reminders || {})[remKey(room.id, rm.id)] || {}).done })))); return out; }
+function allDefects(objId) { const out = []; actsOf(objId).forEach(act => walk(act, (room, sec, it, r) => { if (r.mark === "bad")
+    out.push({ act, room, sec, it, r, key: rkey(room.id, it.id), st: defStatus(act, r) }); })); return out; }
+function saveResult(actId, key, patch) { return write("acts", actId, { results: { [key]: Object.assign(Object.assign({}, patch), { updatedAt: new Date().toISOString(), by: S.me || "" }) } }, true); }
+/* ---------- render ---------- */
+const $ = s => document.querySelector(s);
+let pendingRender = false;
+function render() {
+    const ae = document.activeElement;
+    if (ae && $("#main").contains(ae) && (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && ae.type === "text"))) {
+        pendingRender = true;
+        return;
+    }
+    pendingRender = false;
+    renderHeader();
+    if (!S.loaded) {
+        $("#main").innerHTML = `<div class="empty">Подключение к базе актов…</div>`;
+        return;
+    }
+    const v = S.view;
+    const html = v === "act" ? viewAct() : v === "defects" ? viewDefects() : v === "reports" ? viewReports() : v === "templates" ? viewTemplates() : v === "team" ? viewTeam() : viewActs();
+    $("#main").innerHTML = (B.mode === "local" ? (B.persist ? `<div class="banner">Данные хранятся на этом устройстве. Регулярно делайте резервную копию: вкладка «Команда и данные».</div>` : `<div class="banner" style="background:var(--bad-soft)">Внимание: в этом режиме просмотра данные не сохраняются после закрытия. Откройте файл в браузере Safari или Chrome.</div>`) : "") + html;
+    renderBulk();
+    document.documentElement.style.setProperty("--hdr", $("#hdr").offsetHeight + "px");
+}
+document.addEventListener("focusout", () => setTimeout(() => { if (pendingRender)
+    render(); }, 50));
+function renderHeader() {
+    const objs = sortedObjects();
+    $("#objSelect").innerHTML = objs.length ? objs.map(o => `<option value="${esc(o.id)}"${o.id === S.objId ? " selected" : ""}>${esc(o.name)}</option>`).join("") : `<option value="">Нет объектов</option>`;
+    const nOpen = S.objId ? allDefects(S.objId).filter(d => d.st === "open" || d.st === "work").length : 0;
+    const tabs = [["acts", "Акты"], ["defects", "Замечания и задания" + (nOpen ? `<span class="badge">${nOpen}</span>` : "")], ["reports", "Отчёты"], ["templates", "Шаблоны"], ["team", "Команда и данные"]];
+    const cur = S.view === "act" ? "acts" : S.view;
+    $("#tabs").innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" aria-current="${k === cur}">${l}</button>`).join("");
+}
+function viewActs() {
+    const obj = store.objects[S.objId];
+    if (!obj)
+        return `<div class="empty"><h2>Создайте первый объект</h2><p>Объект — это квартира или дом. Внутри него будут акты приёмки, замечания и отчёты.</p><button class="btn primary" data-act="obj-new">+ Новый объект</button></div>`;
+    const acts = actsOf(S.objId);
+    return `<div class="card"><div class="row"><div class="grow"><h1>${esc(obj.name)}</h1><div class="muted small">${esc(obj.address || "")}${obj.client ? " · Клиент: " + esc(obj.client) : ""}</div></div><button class="btn sm" data-act="obj-edit">Изменить</button></div></div>
+  <div class="row"><h2 class="grow">Акты приёмки</h2><button class="btn primary" data-act="act-new">+ Новый акт</button></div>
+  ${acts.length ? `<div class="list">${acts.map(actCard).join("")}</div>` : `<div class="empty">Актов пока нет. Нажмите «Новый акт» и выберите вид приёмки.</div>`}`;
+}
+function actStatusPill(a) { return a.status === "confirmed" ? `<span class="pill closed">Подтверждён прорабом</span>` : a.status === "done" ? `<span class="pill fixed">Ждёт подтверждения прораба</span>` : `<span class="pill">Идёт приёмка</span>`; }
+function actCard(a) {
+    var _a;
+    const s = stats(a);
+    const w = x => s.n ? (x / s.n * 100).toFixed(1) + "%" : "0";
+    return `<button class="card actcard" data-act="act-open" data-id="${esc(a.id)}"><div class="meta"><div class="row"><b>${esc(((_a = TYPES[a.type]) === null || _a === void 0 ? void 0 : _a.name) || a.type)}</b>${actStatusPill(a)}</div>
+  <div class="muted small mono">${fmtD(a.date)} · ${esc(a.inspector || "—")}${a.clientVisible ? " · виден клиенту" : " · внутренний"}</div>
+  <div class="bar"><i class="o" style="width:${w(s.ok)}"></i><i class="s" style="width:${w(s.star)}"></i><i class="x" style="width:${w(s.bad)}"></i><i class="n" style="width:${w(s.na)}"></i></div>
+  <div class="counts"><span>Проверено <b>${s.done}/${s.n}</b></span><span style="color:var(--ok)">✓ <b>${s.ok}</b></span><span style="color:var(--bad)">✕ <b>${s.bad}</b></span><span style="color:var(--star)">★ <b>${s.star}</b></span></div></div><span class="muted" aria-hidden="true">›</span></button>`;
+}
+function viewAct() {
+    var _a;
+    const a = store.acts[S.actId];
+    if (!a) {
+        S.view = "acts";
+        return viewActs();
+    }
+    const act = Object.assign(Object.assign({}, a), { id: S.actId });
+    const s = stats(act);
+    const locked = act.status === "confirmed";
+    const roomsNav = (act.rooms || []).map(room => {
+        let n = 0, d = 0, b = 0;
+        room.sections.forEach(sec => sec.items.forEach(it => { n++; const r = (act.results || {})[rkey(room.id, it.id)]; if (r && r.mark)
+            d++; if (r && r.mark === "bad")
+            b++; }));
+        return `<button type="button" class="${d === n && n ? "done" : ""}" data-act="goto-room" data-id="${esc(room.id)}">${esc(room.name)}${n ? `<span class="mono">${d}/${n}</span>` : ""}${b ? `<span class="badge">${b}</span>` : ""}</button>`;
+    }).join("");
+    const w = x => s.n ? (x / s.n * 100).toFixed(1) + "%" : "0";
+    return `<div class="row"><button class="btn sm" data-act="back">‹ Акты</button><span class="grow"></span>${actStatusPill(act)}</div>
+  <div class="card acthead"><h1>${esc(((_a = TYPES[act.type]) === null || _a === void 0 ? void 0 : _a.name) || "Акт")}</h1>
+   <div class="grid2">
+    <label class="field">Дата<input type="date" id="a-date" value="${esc(act.date || "")}" data-afield="date"></label>
+    <label class="field">Проверяющий<input type="text" id="a-insp" value="${esc(act.inspector || "")}" data-afield="inspector"></label>
+    <label class="field">Прораб объекта<select id="a-foreman" data-afield="foremanId"><option value="">—</option>${team().map(p => `<option value="${esc(p.id)}"${p.id === act.foremanId ? " selected" : ""}>${esc(p.name)} (${ROLE[p.role] || ""})</option>`).join("")}</select></label>
+   </div>
+   <label class="chk"><input type="checkbox" id="a-client" data-afield="clientVisible"${act.clientVisible ? " checked" : ""}> Акт доступен клиенту (без внутренних комментариев)</label>
+   <div class="bar"><i class="o" style="width:${w(s.ok)}"></i><i class="s" style="width:${w(s.star)}"></i><i class="x" style="width:${w(s.bad)}"></i><i class="n" style="width:${w(s.na)}"></i></div>
+   <div class="counts"><span>Проверено <b>${s.done}/${s.n}</b></span><span style="color:var(--ok)">✓ Принято <b>${s.ok}</b></span><span style="color:var(--bad)">✕ Замечаний <b>${s.bad}</b></span><span style="color:var(--star)">★ Отлично <b>${s.star}</b></span></div>
+  </div>
+  <div class="rooms" id="roomsNav">${roomsNav}<button type="button" data-act="room-add">+ Помещение</button></div>
+  ${(act.rooms || []).map(room => `<section class="room" id="room-${esc(room.id)}"><div class="roomhead"><h2>${esc(room.name)}</h2><div class="row">${S.undo && S.undo.actId === S.actId && S.undo.roomId === room.id ? `<button class="btn sm undo" data-act="room-undo">↶ Отменить «принято» (${S.undo.keys.length})</button>` : !room.sections.some(sc => sc.items.length) ? "" : `<button class="btn sm" data-act="room-ok" data-id="${esc(room.id)}" title="Отметить все непроверенные позиции как принятые">✓ Остальное принято</button>`}<button class="btn sm" data-act="room-menu" data-id="${esc(room.id)}">⋯</button></div></div>
+   ${room.sections.map(sec => `<div class="section"><h3><span>${esc(sec.name)}</span><button class="iconb" data-act="item-add" data-room="${esc(room.id)}" data-sec="${esc(sec.id)}" title="Добавить позицию">+</button></h3>${softHTML(act, room, sec)}${(sec.reminders || []).filter(rm => !rm.soft).map(rm => reminderHTML(act, room, rm)).join("")}${sec.items.map(it => itemHTML(act, room, sec, it)).join("")}</div>`).join("")}
+  </section>`).join("")}
+  <div class="card"><label class="field">Общий комментарий к акту<textarea id="a-notes" data-afield="notes" placeholder="Дополнительная информация">${esc(act.notes || "")}</textarea></label>
+   <div class="actfoot">
+    ${act.status === "draft" || !act.status ? `<button class="btn primary" data-act="act-finish">Завершить приёмку и передать прорабу</button>` : ""}
+    ${act.status === "done" ? `<button class="btn okb" data-act="act-confirm">Прораб: ознакомлен, принять замечания в работу</button><button class="btn sm" data-act="act-reopen">Вернуть в черновик</button>` : ""}
+    ${locked ? `<span class="muted small">Подтверждено ${esc(act.confirmedBy || "")} · ${fmtD(act.confirmedAt)}. Замечания в работе.</span><button class="btn sm" data-act="goto-defects">Открыть задание</button>` : ""}
+    <span class="grow"></span><button class="btn sm danger" data-act="act-del">Удалить акт</button>
+   </div></div>`;
+}
+function reminderHTML(act, room, rm) {
+    const k = remKey(room.id, rm.id);
+    const st = (act.reminders || {})[k] || {};
+    return `<button class="remind${st.done ? " done" : ""}" data-act="remind" data-k="${esc(k)}" aria-pressed="${!!st.done}"><span class="box">${st.done ? "✓" : ""}</span><span>🔔 ${esc(rm.text)}<span class="sub">${st.done ? `Выполнено ${fmtD(st.at)}${st.by ? " · " + esc(st.by) : ""}` : "Напоминание. Нажмите, когда будет сделано"}</span></span></button>`;
+}
+function softHTML(act, room, sec) {
+    const soft = (sec.reminders || []).filter(rm => rm.soft);
+    if (!soft.length)
+        return "";
+    const n = soft.filter(rm => ((act.reminders || {})[remKey(room.id, rm.id)] || {}).done).length;
+    return `<div class="softrem"><div class="muted small">Отметьте, что взяли с собой (${n}/${soft.length}). Не обязательно для завершения акта.</div><div class="chips">${soft.map(rm => { const k = remKey(room.id, rm.id); const d = ((act.reminders || {})[k] || {}).done; return `<button class="schip${d ? " done" : ""}" data-act="remind" data-k="${esc(k)}" aria-pressed="${!!d}">${d ? "✓ " : ""}${esc(rm.text)}</button>`; }).join("")}</div></div>`;
+}
+const UNIT_PL = { "мм": "mm", "см": "cm", "В": "V", "%": "%" };
+function itemHTML(act, room, sec, it) {
+    const key = rkey(room.id, it.id);
+    const r = (act.results || {})[key] || {};
+    const m = r.mark || "";
+    const open = S.open[key] || ((m === "bad" || m === "star") && !S.collapsed[key]);
+    const nPh = (r.photos || []).length;
+    return `<div class="item ${m ? "m-" + m : ""}" id="it-${esc(key)}"><div class="irow"><div class="itext"><div class="ititle">${esc(it.title)}</div>${it.hint ? `<div class="ihow">Как проверить: ${esc(it.hint)}</div>` : ""}${it.tol ? `<div class="itol clamp" data-act="tol">${esc(it.tol)}</div>` : ""}
+   ${!open && (r.comment || nPh || r.measure) ? `<div class="ihint">${r.measure ? `📏 ${esc(r.measure)} ${esc(it.unit || "")}` : ""}${r.comment ? " 💬 " + esc(r.comment.slice(0, 60)) : ""}${nPh ? ` · 📷 ${nPh}` : ""}</div>` : ""}
+   ${!open ? `<button class="morebtn" data-act="item-open" data-key="${esc(key)}">${r.comment || nPh || r.measure ? (it.unit ? "▾ Развернуть замер, комментарий и фото" : "▾ Развернуть комментарий и фото") : it.unit ? "+ замер / комментарий / фото" : "+ комментарий / фото"}</button>` : ""}</div>
+   <div class="marks" role="group" aria-label="Оценка">
+    <button class="mk ok" aria-pressed="${m === "ok"}" data-act="mark" data-v="ok" data-key="${esc(key)}" aria-label="Принято" data-tip="Принято">✓</button>
+    <button class="mk bad" aria-pressed="${m === "bad"}" data-act="mark" data-v="bad" data-key="${esc(key)}" aria-label="Замечание" data-tip="Замечание">✕</button>
+    <button class="mk star" aria-pressed="${m === "star"}" data-act="mark" data-v="star" data-key="${esc(key)}" aria-label="Отлично, похвалить" data-tip="Отлично — похвалить">★</button>
+    <button class="mk na" aria-pressed="${m === "na"}" data-act="mark" data-v="na" data-key="${esc(key)}" aria-label="Не применимо" data-tip="Не применимо">Н/П</button>
+   </div></div>
+   ${open ? itemPanel(act, key, r, m, it) : ""}</div>`;
+}
+function itemPanel(act, key, r, m, it) {
+    const ppl = team();
+    it = it || {};
+    return `<div class="ipanel">
+   ${m === "bad" && act.type === "dev" ? `<div class="rule"><b>Дефект:</b> отметьте место малярной лентой · сфотографируйте или снимите видео · в конце покажите инспектору застройщика · внесите в протокол</div>` : ""}
+   ${it.unit ? `<label class="field measure">Замер, ${esc(it.unit)}<input type="text" inputmode="decimal" id="ms-${esc(key)}" data-rfield="measure" data-key="${esc(key)}" value="${esc(r.measure || "")}" placeholder="например 3"></label>` : ""}
+   <textarea id="c-${esc(key)}" data-rfield="comment" data-key="${esc(key)}" placeholder="${m === "bad" ? "Что не так и что исправить" : m === "star" ? "Что получилось отлично — попадёт в отчёт как похвала" : "Комментарий"}">${esc(r.comment || "")}</textarea>
+   <div class="photos">${(r.photos || []).map((p, i) => `<button class="ph" data-act="ph-view" data-key="${esc(key)}" data-list="photos" data-i="${i}">${imgTag(p, "Фото " + (i + 1))}</button>`).join("")}
+    <button class="addph" data-act="ph-add" data-cam="1" data-key="${esc(key)}" data-list="photos"><big>📷</big>Камера</button>
+    <button class="addph" data-act="ph-add" data-key="${esc(key)}" data-list="photos"><big>🖼</big>Галерея</button></div>
+   ${m === "star" ? `<div class="prow"><label class="field">Кого похвалить<select data-rfield="praiseWho" data-key="${esc(key)}"><option value="">—</option>${ppl.map(p => `<option value="${esc(p.id)}"${p.id === r.praiseWho ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label></div>` : ""}
+   ${m === "bad" ? `<div class="prow">
+     <label class="field">Ответственный<select data-rfield="assignee" data-key="${esc(key)}"><option value="">Назначит прораб</option>${ppl.map(p => `<option value="${esc(p.id)}"${p.id === r.assignee ? " selected" : ""}>${esc(p.name)} · ${ROLE[p.role] || ""}</option>`).join("")}</select></label>
+     <label class="field">Срок исправления<input type="date" data-rfield="due" data-key="${esc(key)}" value="${esc(r.due || "")}"></label>
+     <label class="field">Статус<div><span class="pill ${defStatus(act, r)}">${STATUS[defStatus(act, r)]}</span></div></label></div>` : ""}
+   <label class="chk"><input type="checkbox" data-rfield="internal" data-key="${esc(key)}"${r.internal ? " checked" : ""}> Только для Foremen и прораба (не показывать клиенту)</label>
+   <button class="collapse" data-act="item-collapse" data-key="${esc(key)}">▴ Свернуть</button>
+  </div>`;
+}
+function viewDefects() {
+    var _a;
+    if (!S.objId)
+        return `<div class="empty">Сначала создайте объект.</div>`;
+    const acts = actsOf(S.objId);
+    let list = allDefects(S.objId);
+    const f = S.f;
+    if (f.act)
+        list = list.filter(d => d.act.id === f.act);
+    if (f.status === "active")
+        list = list.filter(d => d.st !== "closed");
+    else if (f.status)
+        list = list.filter(d => d.st === f.status);
+    if (f.who === "none")
+        list = list.filter(d => !d.r.assignee);
+    else if (f.who)
+        list = list.filter(d => d.r.assignee === f.who);
+    if (f.room)
+        list = list.filter(d => d.room.name === f.room);
+    const rooms = [...new Set(allDefects(S.objId).map(d => d.room.name))];
+    const fa = f.act && store.acts[f.act] ? Object.assign(Object.assign({}, store.acts[f.act]), { id: f.act }) : null;
+    let banner = "";
+    if (fa) {
+        const n = allDefects(S.objId).filter(d => d.act.id === fa.id).length;
+        banner = `<div class="card"><h2>Задание прорабу по акту «${esc((_a = TYPES[fa.type]) === null || _a === void 0 ? void 0 : _a.name)}» от ${fmtD(fa.date)}</h2><div class="muted small">${n} замечаний · прораб: ${esc(personName(fa.foremanId) || "не выбран")}</div>
+    ${fa.status === "done" ? `<div class="row"><button class="btn okb" data-act="act-confirm" data-id="${esc(fa.id)}">Ознакомлен, принять в работу</button><span class="muted small">После подтверждения замечания получают статус «В работе».</span></div>` : fa.status === "confirmed" ? `<div class="muted small">Подтверждено: ${esc(fa.confirmedBy || "")} · ${fmtD(fa.confirmedAt)}</div>` : `<div class="muted small">Приёмка ещё идёт. Задание появится у прораба после завершения.</div>`}</div>`;
+    }
+    return `<div class="row"><h1 class="grow">Замечания по объекту</h1></div>
+  <div class="filters">
+   <select id="f-act" aria-label="Акт"><option value="">Все акты</option>${acts.map(a => { var _a; return `<option value="${esc(a.id)}"${a.id === f.act ? " selected" : ""}>${esc((_a = TYPES[a.type]) === null || _a === void 0 ? void 0 : _a.name)} · ${fmtD(a.date)}</option>`; }).join("")}</select>
+   <select id="f-status" aria-label="Статус"><option value="active"${f.status === "active" ? " selected" : ""}>Все незакрытые</option><option value=""${f.status === "" ? " selected" : ""}>Все статусы</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${f.status === k ? " selected" : ""}>${v}</option>`).join("")}</select>
+   <select id="f-who" aria-label="Исполнитель"><option value="">Все исполнители</option><option value="none"${f.who === "none" ? " selected" : ""}>Не назначено</option>${team().map(p => `<option value="${esc(p.id)}"${p.id === f.who ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
+   <select id="f-room" aria-label="Помещение"><option value="">Все помещения</option>${rooms.map(r => `<option${r === f.room ? " selected" : ""}>${esc(r)}</option>`).join("")}</select>
+  </div>${banner}
+  ${list.length ? `<div class="row small muted"><button class="btn sm" data-act="sel-all">Выбрать все (${list.length})</button><span>Отметьте замечания, чтобы передать их исполнителю.</span></div><div class="list">${list.map(defCard).join("")}</div>` : `<div class="empty">Замечаний по этому фильтру нет.</div>`}`;
+}
+function defCard(d) {
+    var _a;
+    const { act, room, sec, it, r, key, st } = d;
+    const sk = act.id + "|" + key;
+    const late = isLate(act, r);
+    const fx = S.fix[sk];
+    return `<div class="card def"><div class="defhead">
+   <label class="chk" style="min-height:0"><input type="checkbox" data-act="sel" data-sk="${esc(sk)}"${S.sel[sk] ? " checked" : ""} aria-label="Выбрать"></label>
+   <div class="t"><div class="crumb">${esc(room.name)} → ${esc(sec.name)} · ${esc((_a = TYPES[act.type]) === null || _a === void 0 ? void 0 : _a.name)} ${fmtD(act.date)}</div><b>${esc(it.title)}</b>
+   ${r.comment ? `<div>${esc(r.comment)}</div>` : ""}
+   <div class="row small" style="margin-top:6px"><span class="pill ${st}">${STATUS[st]}</span>${late ? `<span class="pill late">Просрочено</span>` : ""}${r.internal ? `<span class="pill">Внутреннее</span>` : ""}
+    <span class="muted">Исполнитель: <b>${esc(personName(r.assignee) || "не назначен")}</b> · срок <span class="mono">${fmtD(r.due)}</span></span></div></div></div>
+   ${(r.photos || []).length || (r.after || []).length ? `<div class="photos">${(r.photos || []).map((p, i) => `<button class="ph" data-act="ph-view" data-aid="${esc(act.id)}" data-key="${esc(key)}" data-list="photos" data-i="${i}">${imgTag(p, "")}<span class="tag">до</span></button>`).join("")}${(r.after || []).map((p, i) => `<button class="ph" data-act="ph-view" data-aid="${esc(act.id)}" data-key="${esc(key)}" data-list="after" data-i="${i}">${imgTag(p, "")}<span class="tag" style="background:var(--ok)">после</span></button>`).join("")}</div>` : ""}
+   ${r.fixNote ? `<div class="small"><b>Отчёт об исправлении:</b> ${esc(r.fixNote)} <span class="muted">${fmtD(r.fixedAt)}</span></div>` : ""}
+   ${r.returnNote && st === "work" ? `<div class="small" style="color:var(--bad)"><b>Возвращено:</b> ${esc(r.returnNote)}</div>` : ""}
+   ${fx ? `<div class="ipanel" style="padding:0"><div class="label">Отчёт об исправлении</div>
+     <div class="photos">${(r.after || []).map((p, i) => `<button class="ph" data-act="ph-view" data-aid="${esc(act.id)}" data-key="${esc(key)}" data-list="after" data-i="${i}">${imgTag(p, "")}</button>`).join("")}
+      <button class="addph" data-act="ph-add" data-cam="1" data-aid="${esc(act.id)}" data-key="${esc(key)}" data-list="after"><big>📷</big>Фото «после»</button>
+      <button class="addph" data-act="ph-add" data-aid="${esc(act.id)}" data-key="${esc(key)}" data-list="after"><big>🖼</big>Галерея</button></div>
+     <textarea id="fx-${esc(sk)}" placeholder="Что сделано">${esc(r.fixNote || "")}</textarea>
+     <div class="row"><button class="btn okb" data-act="fix-save" data-sk="${esc(sk)}">Исправлено</button><button class="btn sm" data-act="fix-cancel" data-sk="${esc(sk)}">Отмена</button></div></div>`
+        : `<div class="row">${st === "open" || st === "work" ? `<button class="btn primary sm" data-act="fix-open" data-sk="${esc(sk)}">Отметить исправленным</button>` : ""}
+     ${st === "fixed" ? `<button class="btn okb sm" data-act="verify" data-sk="${esc(sk)}">✓ Проверено, закрыть</button><button class="btn danger sm" data-act="return" data-sk="${esc(sk)}">Вернуть в работу</button>` : ""}
+     ${st === "closed" ? `<span class="small muted">Закрыто ${fmtD(r.closedAt)} ${esc(r.closedBy || "")}</span><button class="btn sm" data-act="return" data-sk="${esc(sk)}">Открыть снова</button>` : ""}</div>`}
+  </div>`;
+}
+function renderBulk() {
+    const n = Object.values(S.sel).filter(Boolean).length;
+    if (S.view !== "defects" || !n) {
+        $("#bulk").innerHTML = "";
+        return;
+    }
+    $("#bulk").innerHTML = `<div class="bulk"><div class="wrap"><b style="align-self:center">Выбрано: ${n}</b>
+   <label class="field">Передать исполнителю<select id="b-who"><option value="">—</option>${team().map(p => `<option value="${esc(p.id)}">${esc(p.name)} · ${ROLE[p.role] || ""}</option>`).join("")}</select></label>
+   <label class="field">Срок<input type="date" id="b-due" value="${addDays(today(), 7)}"></label>
+   <button class="btn primary" data-act="bulk-assign">Назначить</button><button class="btn" data-act="bulk-clear">Снять выбор</button></div></div>`;
+}
+/* ---------- reports ----------
+   The report is plain HTML + inline CSS (no scripts), so the downloaded file also opens in phone/tablet
+   file previews (iOS Files, mail, messengers) where JavaScript never runs. */
+const RL = {
+    ru: { lang: "ru", title: { client: "Отчёт по приёмке для клиента", foreman: "Отчёт по приёмке для прораба", worker: "Задание исполнителю" }, obj: "Объект", made: "Сформирован", insp: "Проверяющий",
+        checked: (d, n) => `Проверено позиций: ${d} из ${n}`, ok: "принято", bad: "замечаний", star: "отлично", na: "не применимо", ack: d => `Прораб ознакомлен ${d}`,
+        noBad: "Замечаний нет.", defects: "Замечания", stars: "Отличная работа", rem: "Напоминания", done: "Выполнено", notDone: "Не выполнено", note: "Комментарий к акту",
+        fix: "Исправление", meas: "Замер", before: "До", after: "После", who: "Исполнитель", due: "Срок", praise: "Похвала", nodata: "Нет данных для этого отчёта.", noClient: "Проверьте, что у акта включено «Акт доступен клиенту».",
+        st: { open: "Открыто", work: "В работе", fixed: "Исправлено, ждёт повторной проверки", closed: "Проверено, закрыто" }, foot: "акт приёмки", file: "Отчёт" },
+    pl: { lang: "pl", title: { client: "Protokół odbioru dla klienta", foreman: "Protokół odbioru dla kierownika robót", worker: "Zlecenie dla wykonawcy" }, obj: "Obiekt", made: "Data sporządzenia", insp: "Sprawdzający",
+        checked: (d, n) => `Sprawdzono pozycji: ${d} z ${n}`, ok: "zaakceptowano", bad: "usterek", star: "wyróżnień", na: "nie dotyczy", ack: d => `Kierownik robót zapoznał się ${d}`,
+        noBad: "Brak usterek.", defects: "Usterki", stars: "Wyróżnienia za jakość", rem: "Przypomnienia", done: "Wykonano", notDone: "Nie wykonano", note: "Uwagi do protokołu",
+        fix: "Poprawka", meas: "Pomiar", before: "Przed", after: "Po", who: "Wykonawca", due: "Termin", praise: "Wyróżnienie", nodata: "Brak danych do tego raportu.", noClient: "Sprawdź, czy protokół jest udostępniony klientowi.",
+        st: { open: "Otwarta", work: "W realizacji", fixed: "Poprawiona, czeka na ponowną kontrolę", closed: "Sprawdzona, zamknięta" }, foot: "protokół odbioru", file: "Protokół" }
+};
+const PL_DICT = {};
+PL_SRC.split("\n").forEach(l => { const p = l.split("\t"); if (p.length === 2)
+    PL_DICT[p[0].trim()] = p[1].trim(); });
+function toPL(ru, own) {
+    if (own)
+        return own;
+    ru = String(ru || "");
+    if (PL_DICT[ru])
+        return PL_DICT[ru];
+    let m = ru.match(/^(.*?)\s*(\(\d+\)|\d+)$/);
+    if (m && PL_DICT[m[1]])
+        return PL_DICT[m[1]] + " " + m[2];
+    m = ru.match(/^Комната\s*(.*)$/);
+    if (m)
+        return "Pokój " + m[1];
+    return ru;
+}
+const PL_CITY = { "Варшава": "Warszawa", "Краков": "Kraków", "Вроцлав": "Wrocław", "Гданьск": "Gdańsk", "Гдыня": "Gdynia", "Сопот": "Sopot", "Познань": "Poznań", "Лодзь": "Łódź", "Катовице": "Katowice", "Люблин": "Lublin", "Щецин": "Szczecin", "Белосток": "Białystok", "Прага": "Praga", "Мокотув": "Mokotów", "Воля": "Wola", "Урсынов": "Ursynów", "Вилянов": "Wilanów", "Бемово": "Bemowo", "Белоленка": "Białołęka", "Таргувек": "Targówek", "Жолибож": "Żoliborz", "Охота": "Ochota", "Средместье": "Śródmieście", "ул.": "ul.", "кв.": "m." };
+function plCity(t) { t = String(t || ""); for (const k in PL_CITY)
+    t = t.split(k).join(PL_CITY[k]); return t; }
+const HAS_CYR = /[А-Яа-яЁё]/;
+let PL_MISS = null, PL_USED = null;
+function hkey(t) { let h = 5381; for (let i = 0; i < t.length; i++)
+    h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return "t" + h.toString(36) + "_" + t.length.toString(36); }
+function plMap() { return (store.cfg.pl && store.cfg.pl.map) || {}; }
+/* free text and names that are not in the dictionary: translations are kept in cfg/pl (shared), edited in «Отчёты» */
+function plText(ru, own) {
+    ru = String(ru || "").trim();
+    if (!ru)
+        return "";
+    if (own)
+        return own;
+    if (!HAS_CYR.test(ru))
+        return ru;
+    const e = plMap()[hkey(ru)];
+    if (e && e.pl) {
+        if (PL_USED)
+            PL_USED.set(ru, e.pl);
+        return e.pl;
+    }
+    const t = toPL(ru);
+    if (HAS_CYR.test(t)) {
+        if (PL_MISS)
+            PL_MISS.add(ru);
+    }
+    else if (PL_USED && !PL_DICT[ru])
+        PL_USED.set(ru, t);
+    return t;
+}
+const TR = { а: "a", б: "b", в: "w", г: "g", д: "d", е: "e", ё: "io", ж: "ż", з: "z", и: "i", й: "j", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "ch", ц: "c", ч: "cz", ш: "sz", щ: "szcz", ъ: "", ы: "y", ь: "", э: "e", ю: "ju", я: "ja" };
+function translit(t) { return String(t || "").replace(/[А-Яа-яЁё]/g, c => { const l = c.toLowerCase(), r = TR[l] !== undefined ? TR[l] : c; return c === l ? r : (r.charAt(0).toUpperCase() + r.slice(1)); }); }
+function plName(t) { t = String(t || ""); if (!HAS_CYR.test(t))
+    return t; const e = plMap()[hkey(t)]; const r = e && e.pl ? e.pl : translit(t); if (PL_USED)
+    PL_USED.set(t, r); return r; }
+function rt(lang, ru, own) { return lang === "pl" ? plText(ru, own) : ru; }
+function rn(lang, name) { return lang === "pl" ? plName(name) : name; }
+function reportModel() {
+    const R = S.rep;
+    let acts = actsOf(S.objId);
+    if (R.act)
+        acts = acts.filter(a => a.id === R.act);
+    if (R.aud === "client")
+        acts = acts.filter(a => a.clientVisible);
+    return acts.map(act => {
+        const rows = [];
+        walk(act, (room, sec, it, r) => {
+            if (!r.mark)
+                return;
+            if (R.aud === "client" && r.internal)
+                return;
+            if (R.aud === "worker" && !(r.mark === "bad" && r.assignee === R.who) && !(r.mark === "star" && r.praiseWho === R.who))
+                return;
+            rows.push({ room, sec, it, r, st: defStatus(act, r) });
+        });
+        return { act, rows };
+    });
+}
+const REPORT_CSS = `.rp{--ink:#2f2f2f;--gold:#b28d53;--muted:#6b6b67;--line:#dedbd5;font:15px/1.5 Rubik,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:#f5f4f1}
+.rp *{box-sizing:border-box}.rp .wrapr{max-width:900px;margin:0 auto;padding:20px 16px 40px}
+.rp .head{background:#2f2f2f;color:#fff;border-radius:16px;padding:22px 20px}
+.rp .logo{font-family:Montserrat,Arial,sans-serif;font-weight:800;letter-spacing:.16em;font-size:20px}.rp .logo b{color:#b28d53}
+.rp .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#e0c18f;font-weight:700;margin-top:4px}
+.rp h1{font-family:Montserrat,Arial,sans-serif;font-size:24px;line-height:1.2;margin:14px 0 6px;letter-spacing:-.02em}
+.rp .head p{margin:0;color:#dedbd5;font-size:14px}
+.rp h2{font-family:Montserrat,Arial,sans-serif;font-size:19px;margin:26px 0 10px;letter-spacing:-.01em}
+.rp h3{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#94713d;margin:20px 0 8px}
+.rp .sum{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.rp .chip{padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;background:#fff;border:1px solid var(--line)}
+.rp .c-ok{color:#3f7d4e}.rp .c-bad{color:#b3412f}.rp .c-star{color:#94713d}.rp .c-na{color:#8c8a84}
+.rp .meta{color:var(--muted);font-size:14px;margin:4px 0}
+.rp .def{background:#fff;border:1px solid var(--line);border-left:5px solid #b3412f;border-radius:12px;padding:14px;margin:10px 0;box-shadow:0 2px 10px rgba(47,47,47,.05);page-break-inside:avoid}
+.rp .def.work{border-left-color:#b98a0e}.rp .def.fixed{border-left-color:#2f6da8}.rp .def.closed{border-left-color:#3f7d4e}.rp .def.star{border-left-color:#b28d53}
+.rp .where{font-size:13px;color:var(--muted)}.rp .tt{font-weight:700;font-size:16px;margin:2px 0 4px}
+.rp .row{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:6px}.rp .row b{color:var(--ink)}
+.rp .st{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:12px}
+.rp .st.open{background:#f7e4df;color:#b3412f}.rp .st.work{background:#fbf1cf;color:#8a6a08}.rp .st.fixed{background:#e1ecf7;color:#2f6da8}.rp .st.closed{background:#e4efe5;color:#3f7d4e}
+.rp .ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:8px}
+.rp .ph img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block;max-width:100%}
+.rp .ph span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);grid-column:1/-1;margin-top:4px}
+.rp .rem{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0;font-size:14px}
+.rp .foot{margin-top:28px;color:var(--muted);font-size:12px;letter-spacing:.12em;text-align:center}`;
+function reportHTML(forFile) {
+    const obj = store.objects[S.objId] || {};
+    const R = S.rep;
+    const L = RL[R.lang] || RL.ru;
+    const lg = L.lang;
+    const model = reportModel();
+    const img = p => { if (forFile) {
+        const u = forFile[p.url];
+        return u ? `<img src="${esc(u)}" alt="">` : "";
+    } return imgTag(p, ""); };
+    const photos = (r, withAfter) => { const a = (r.photos || []).map(img).join(""), b = withAfter ? (r.after || []).map(img).join("") : ""; return a || b ? `<div class="ph">${a ? `<span>${L.before}</span>${a}` : ""}${b ? `<span>${L.after}</span>${b}` : ""}</div>` : ""; };
+    const sub = R.aud === "worker" ? (rn(lg, personName(R.who)) || "—") : "";
+    let h = `<div class="wrapr"><div class="head"><div class="logo">FOREMEN<b>.</b></div><div class="eyebrow">${lg === "pl" ? "Wykończenia pod klucz" : "Ремонт под ключ"}</div><h1>${esc(L.title[R.aud])}${sub ? ": " + esc(sub) : ""}</h1><p>${L.obj}: ${esc(lg === "pl" ? plName(plCity(obj.name || "")) : (obj.name || ""))}${obj.address ? ", " + esc(lg === "pl" ? (obj.address_pl || plName(plCity(obj.address))) : obj.address) : ""} · ${L.made}: ${fmtD(today())}</p></div>`;
+    if (!model.length || model.every(m => !m.rows.length))
+        return h + `<p class="meta">${L.nodata} ${R.aud === "client" ? L.noClient : ""}</p></div>`;
+    model.forEach(({ act, rows }) => {
+        const s = stats(act);
+        h += `<h2>${esc(rt(lg, TYPES[act.type] && TYPES[act.type].name))} · ${fmtD(act.date)}</h2><div class="meta">${L.insp}: ${esc(rn(lg, act.inspector) || "—")}${act.status === "confirmed" ? " · " + L.ack(fmtD(act.confirmedAt)) : ""}</div>
+     <div class="sum"><span class="chip">${L.checked(s.done, s.n)}</span><span class="chip c-ok">✓ ${L.ok}: ${s.ok}</span><span class="chip c-bad">✕ ${L.bad}: ${s.bad}</span><span class="chip c-star">★ ${L.star}: ${s.star}</span>${s.na ? `<span class="chip c-na">${L.na}: ${s.na}</span>` : ""}</div>`;
+        const bad = rows.filter(x => x.r.mark === "bad"), star = rows.filter(x => x.r.mark === "star");
+        h += `<h3>${L.defects}</h3>`;
+        if (!bad.length)
+            h += `<p class="meta">${L.noBad}</p>`;
+        bad.forEach((x, i) => {
+            h += `<div class="def ${x.st}"><div class="where">${i + 1}. ${esc(rt(lg, x.room.name, x.room.name_pl))} → ${esc(rt(lg, x.sec.name, x.sec.name_pl))}</div><div class="tt">${esc(rt(lg, x.it.title, x.it.title_pl))}</div>${x.r.measure ? `<div>${L.meas}: <b>${esc(x.r.measure)} ${esc(lg === "pl" ? (UNIT_PL[x.it.unit] || x.it.unit || "") : (x.it.unit || ""))}</b></div>` : ""}${x.r.comment ? `<div>${esc(rt(lg, x.r.comment))}</div>` : ""}${x.r.fixNote ? `<div><i>${L.fix}: ${esc(rt(lg, x.r.fixNote))}</i></div>` : ""}
+      <div class="row"><span class="st ${x.st}">${L.st[x.st]}</span>${R.aud !== "client" ? `<span>${L.who}: <b>${esc(rn(lg, personName(x.r.assignee)) || "—")}</b></span>` : ""}<span>${L.due}: <b>${fmtD(x.r.due)}</b></span></div>${photos(x.r, true)}</div>`;
+        });
+        if (star.length) {
+            h += `<h3>★ ${L.stars}</h3>`;
+            star.forEach(x => { h += `<div class="def star"><div class="where">${esc(rt(lg, x.room.name, x.room.name_pl))} → ${esc(rt(lg, x.sec.name, x.sec.name_pl))}</div><div class="tt">${esc(rt(lg, x.it.title, x.it.title_pl))}</div>${x.r.comment ? `<div>${esc(rt(lg, x.r.comment))}</div>` : ""}${x.r.praiseWho && R.aud !== "client" ? `<div class="row"><span>${L.praise}: <b>${esc(rn(lg, personName(x.r.praiseWho)))}</b></span></div>` : ""}${photos(x.r, false)}</div>`; });
+        }
+        const rem = reminders(act);
+        if (R.aud !== "client" && rem.length) {
+            h += `<h3>${L.rem}</h3>` + rem.map(x => `<div class="rem">${x.done ? "✅" : "⬜"} <b>${esc(rt(lg, x.rm.text))}</b> · ${esc(rt(lg, x.room.name, x.room.name_pl))} · ${x.done ? L.done + " " + fmtD(((act.reminders || {})[remKey(x.room.id, x.rm.id)] || {}).at) : `<b style="color:#b3412f">${L.notDone}</b>`}</div>`).join("");
+        }
+        if (R.aud !== "worker" && act.notes)
+            h += `<h3>${L.note}</h3><p>${esc(rt(lg, act.notes))}</p>`;
+    });
+    return h + `<div class="foot"><b style="color:#2f2f2f">FOREMEN<span style="color:#b28d53">.</span></b> · ${L.foot}</div></div>`;
+}
+function reportIsEmpty() { const m = reportModel(); return !m.length || m.every(x => !x.rows.length); }
+function hiddenFromClient() { const R = S.rep; let acts = actsOf(S.objId); if (R.act)
+    acts = acts.filter(a => a.id === R.act); return acts.filter(a => !a.clientVisible && stats(a).done > 0); }
+function emptyHint() {
+    const R = S.rep;
+    if (!reportIsEmpty())
+        return "";
+    if (R.aud === "client") {
+        const hid = hiddenFromClient();
+        if (hid.length)
+            return `<div class="card" style="border-color:var(--work);background:var(--work-soft)"><h2>Клиенту пока нечего показать</h2><div>${hid.length === 1 ? "Этот акт" : "Эти акты"} скрыт${hid.length === 1 ? "" : "ы"} от клиента: ${esc(hid.map(a => (TYPES[a.type] ? TYPES[a.type].name : "Акт") + " от " + fmtD(a.date)).join("; "))}. Внутренние приёмки (черновые, плиточные и малярные работы) по умолчанию клиенту не показываются.</div><div class="row"><button class="btn primary" data-act="rep-share">Показать клиенту и сформировать отчёт</button></div><div class="muted small">Пункты с галочкой «Только для Foremen и прораба» в клиентский отчёт всё равно не попадут.</div></div>`;
+        return `<div class="card" style="border-color:var(--work);background:var(--work-soft)"><h2>Клиенту пока нечего показать</h2><div>В акте нет отмеченных пунктов, или все замечания помечены «Только для Foremen и прораба».</div></div>`;
+    }
+    return `<div class="card" style="border-color:var(--work);background:var(--work-soft)"><h2>Отчёт пустой</h2><div>${R.aud === "worker" ? "У выбранного исполнителя нет назначенных замечаний." : "В выбранных актах ещё нет отметок."}</div></div>`;
+}
+function trPanel() {
+    if (S.rep.lang !== "pl")
+        return "";
+    PL_MISS = new Set();
+    PL_USED = new Map();
+    reportHTML();
+    const miss = [...PL_MISS], used = [...PL_USED.entries()].filter(([k]) => plMap()[hkey(k)] || !PL_DICT[k]);
+    PL_MISS = null;
+    PL_USED = null;
+    if (!miss.length && !used.length)
+        return "";
+    const row = (ru, pl, isMiss) => `<div class="tr-row"><div class="muted small">${esc(ru)}</div><textarea class="tr-in" data-plsrc="${esc(ru)}" rows="1" placeholder="Перевод на польский"${isMiss ? ' style="border-color:var(--bad)"' : ""}>${esc(pl || "")}</textarea></div>`;
+    return `<div class="card" style="${miss.length ? "border-color:var(--bad)" : ""}"><h2>Перевод на польский</h2>
+   <div class="muted small">${miss.length ? `<b style="color:var(--bad)">Не переведено: ${miss.length}.</b> ` : "Всё переведено. "}Здесь комментарии, названия и имена, которых нет в словаре (имена записаны латиницей автоматически, их можно поправить). Переводы сохраняются и потом используются во всех отчётах.</div>
+   ${B.sample && miss.length ? `<div class="row"><button class="btn primary" data-act="tr-auto">Перевести автоматически (${miss.length})</button><span class="muted small">Перевод делает Claude, проверьте результат</span></div>` : ""}
+   <div class="tr-list">${miss.map(t => row(t, "", true)).join("")}${used.map(([ru, pl]) => row(ru, pl, false)).join("")}</div></div>`;
+}
+function savePL(pairs) { const map = {}; pairs.forEach(([ru, pl]) => { map[hkey(ru)] = { src: ru, pl: pl }; }); return write("cfg", "pl", { map }, !!store.cfg.pl); }
+async function autoTranslate(btn) {
+    PL_MISS = new Set();
+    reportHTML();
+    const miss = [...PL_MISS];
+    PL_MISS = null;
+    if (!miss.length)
+        return;
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Перевожу…";
+    }
+    try {
+        const out = await B.sample.json(`Translate each Russian string to Polish. Context: interior renovation company (Foremen, Warsaw), acceptance protocol for a client. Use correct Polish construction terminology, keep numbers, units and norms as they are, keep person names transliterated to Latin. Return ONLY a JSON array of strings, same length and order as the input.\n\nInput:\n${JSON.stringify(miss)}`, { modelTier: "default" });
+        if (!Array.isArray(out) || out.length !== miss.length)
+            throw { message: "bad" };
+        await savePL(miss.map((ru, i) => [ru, String(out[i] || "").trim()]).filter(p => p[1]));
+        toast("Переведено: " + miss.length);
+    }
+    catch (e) {
+        toast(e && e.code === "not_granted" ? "Автоперевод не разрешён — введите перевод вручную" : "Не удалось перевести автоматически, введите вручную");
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = "Перевести автоматически";
+        }
+    }
+}
+function viewReports() {
+    if (!S.objId)
+        return `<div class="empty">Сначала создайте объект.</div>`;
+    const R = S.rep;
+    const acts = actsOf(S.objId);
+    return `<h1>Отчёты</h1><div class="card"><div class="grid2">
+   <label class="field">Акт<select id="r-act"><option value="">Все акты объекта</option>${acts.map(a => `<option value="${esc(a.id)}"${a.id === R.act ? " selected" : ""}>${esc(TYPES[a.type] && TYPES[a.type].name)} · ${fmtD(a.date)}</option>`).join("")}</select></label>
+   <label class="field">Кому<select id="r-aud"><option value="client"${R.aud === "client" ? " selected" : ""}>Клиенту — без внутренних пометок</option><option value="foreman"${R.aud === "foreman" ? " selected" : ""}>Прорабу — всё, с исполнителями</option><option value="worker"${R.aud === "worker" ? " selected" : ""}>Исполнителю — только его пункты</option></select></label>
+   ${R.aud === "worker" ? `<label class="field">Исполнитель<select id="r-who"><option value="">—</option>${team().map(p => `<option value="${esc(p.id)}"${p.id === R.who ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
+   <label class="field">Язык<select id="r-lang"><option value="pl"${R.lang === "pl" ? " selected" : ""}>Польский</option><option value="ru"${R.lang === "ru" ? " selected" : ""}>Русский</option></select></label>
+  </div><div class="row"><button class="btn primary" data-act="rep-dl"${reportIsEmpty() ? " disabled" : ""}>Скачать отчёт для телефона и планшета</button><button class="btn" data-act="rep-copy">Копировать текст</button></div>
+  <div class="muted small">Файл отчёта — обычная страница без программ внутри: открывается в предпросмотре на iPhone и iPad, в почте и мессенджерах, фото уже внутри. В польском отчёте всё переводится: стандартные названия по словарю, а комментарии и свои позиции — в блоке «Перевод на польский» ниже. Имена пишутся латиницей.</div></div>
+  ${emptyHint()}${trPanel()}<style>${REPORT_CSS}</style><div class="rp" id="paper" style="border-radius:14px;overflow:hidden">${reportHTML()}</div>`;
+}
+function reportText() { const el = document.createElement("div"); el.innerHTML = reportHTML(); el.querySelectorAll(".def,.rem,h1,h2,h3,p,.sum,.row,.where,.tt").forEach(x => x.after("\n")); return el.textContent.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim(); }
+async function downloadReport() {
+    const urls = [];
+    reportModel().forEach(m => m.rows.forEach(x => [...(x.r.photos || []), ...(x.r.after || [])].forEach(p => urls.push(p.url))));
+    const map = {};
+    if (urls.length)
+        toast("Готовлю фото для отчёта…");
+    for (const u of urls) {
+        try {
+            const b = await (await fetch(await photoUrlAsync({ url: u }))).blob();
+            const sm = await prepImage(new File([b], "x.jpg"), 1000, .72);
+            map[u] = await blobToDataURL(sm);
+        }
+        catch (e) { }
+    }
+    const L = RL[S.rep.lang] || RL.ru;
+    const obj = store.objects[S.objId] || {};
+    const doc = `<!doctype html><html lang="${L.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(L.title[S.rep.aud])} · ${esc(S.rep.lang === "pl" ? plName(plCity(obj.name || "")) : (obj.name || ""))}</title><style>body{margin:0;background:#f5f4f1}${REPORT_CSS}</style></head><body class="rp">${reportHTML(map)}</body></html>`;
+    await saveFile(`${L.file} ${S.rep.lang === "pl" ? plName(plCity(obj.name || "")) : (obj.name || "")} ${fmtD(today())}.html`, new Blob([doc], { type: "text/html" }));
+}
+/* ---------- templates & team ---------- */
+let tplDraft = null;
+function viewTemplates() {
+    if (!tplDraft || tplDraft.type !== S.tpl)
+        tplDraft = { type: S.tpl, rooms: clone(tplFor(S.tpl).rooms), dirty: false };
+    const t = tplDraft;
+    return `<h1>Шаблоны чек-листов</h1><div class="muted small">Шаблон копируется в акт при его создании. Изменения здесь не трогают уже созданные акты.</div>
+  <div class="filters"><select id="tpl-type" aria-label="Вид приёмки">${TYPE_ORDER.map(k => `<option value="${k}"${k === S.tpl ? " selected" : ""}>${esc(TYPES[k].name)}</option>`).join("")}</select></div>
+  <div class="row"><button class="btn primary" data-act="tpl-save"${t.dirty ? "" : " disabled"}>Сохранить шаблон</button><button class="btn sm" data-act="tpl-room-add">+ Помещение</button><span class="grow"></span><button class="btn sm" data-act="tpl-reset">Вернуть стандартный</button></div>
+  ${t.rooms.map((room, ri) => `<details class="tpl-room"${S.open["tplr" + room.id] ? " open" : ""} data-tplroom="${esc(room.id)}"><summary><span class="grow">${esc(room.name)}</span><span class="muted small mono">${room.sections.reduce((n, s) => n + s.items.length, 0)} поз.</span></summary><div class="tpl-body">
+   <div class="row"><input type="text" id="tr-${esc(room.id)}" value="${esc(room.name)}" data-tpl="room" data-ri="${ri}" class="grow" aria-label="Название помещения"><input type="text" id="trp-${esc(room.id)}" value="${esc(room.name_pl || "")}" data-tpl="room_pl" data-ri="${ri}" placeholder="PL: ${esc(toPL(room.name))}" aria-label="Помещение по-польски" style="max-width:220px;font-size:14px"><button class="iconb" data-act="tpl-mv" data-kind="room" data-ri="${ri}" data-d="-1" aria-label="Выше">↑</button><button class="iconb" data-act="tpl-mv" data-kind="room" data-ri="${ri}" data-d="1" aria-label="Ниже">↓</button><button class="iconb" data-act="tpl-del" data-kind="room" data-ri="${ri}" aria-label="Удалить">✕</button></div>
+   ${room.sections.map((sec, si) => `<div class="tpl-sec"><div class="row"><input type="text" id="ts-${esc(sec.id)}" value="${esc(sec.name)}" data-tpl="sec" data-ri="${ri}" data-si="${si}" class="grow" aria-label="Вид работ"><input type="text" id="tsp-${esc(sec.id)}" value="${esc(sec.name_pl || "")}" data-tpl="sec_pl" data-ri="${ri}" data-si="${si}" placeholder="PL: ${esc(toPL(sec.name))}" aria-label="Вид работ по-польски" style="max-width:220px;font-size:14px"><button class="iconb" data-act="tpl-del" data-kind="sec" data-ri="${ri}" data-si="${si}" aria-label="Удалить вид работ">✕</button></div>
+     ${(sec.reminders || []).map((rm, mi) => `<div class="row"><span aria-hidden="true">🔔</span><input type="text" id="tm-${esc(rm.id)}" value="${esc(rm.text)}" data-tpl="rem" data-ri="${ri}" data-si="${si}" data-mi="${mi}" class="grow" aria-label="Напоминание"><label class="chk small" title="Не обязательно для завершения акта"><input type="checkbox" data-tpl="rem_soft" data-ri="${ri}" data-si="${si}" data-mi="${mi}"${rm.soft ? " checked" : ""}> необяз.</label><button class="iconb" data-act="tpl-del" data-kind="rem" data-ri="${ri}" data-si="${si}" data-mi="${mi}" aria-label="Удалить напоминание">✕</button></div>`).join("")}
+     ${sec.items.map((it, ii) => `<div class="tpl-it"><div class="list" style="gap:6px"><input type="text" id="ti-${esc(it.id)}" value="${esc(it.title)}" data-tpl="title" data-ri="${ri}" data-si="${si}" data-ii="${ii}" aria-label="Название позиции"><input type="text" id="tip-${esc(it.id)}" value="${esc(it.title_pl || "")}" data-tpl="title_pl" data-ri="${ri}" data-si="${si}" data-ii="${ii}" placeholder="PL: ${esc(toPL(it.title))}" aria-label="Название по-польски" style="font-size:14px;min-height:38px"><textarea id="tt-${esc(it.id)}" data-tpl="tol" data-ri="${ri}" data-si="${si}" data-ii="${ii}" placeholder="Допуск / стандарт" aria-label="Допуск">${esc(it.tol)}</textarea><div class="row" style="gap:6px"><input type="text" id="th-${esc(it.id)}" value="${esc(it.hint || "")}" data-tpl="hint" data-ri="${ri}" data-si="${si}" data-ii="${ii}" placeholder="Как проверить (подсказка)" aria-label="Как проверить" class="grow" style="font-size:14px;min-height:38px"><input type="text" id="tu-${esc(it.id)}" value="${esc(it.unit || "")}" data-tpl="unit" data-ri="${ri}" data-si="${si}" data-ii="${ii}" placeholder="Замер: мм" aria-label="Единица замера" style="max-width:110px;font-size:14px;min-height:38px"></div></div>
+      <div class="ctl"><button class="iconb" data-act="tpl-mv" data-kind="item" data-ri="${ri}" data-si="${si}" data-ii="${ii}" data-d="-1" aria-label="Выше">↑</button><button class="iconb" data-act="tpl-mv" data-kind="item" data-ri="${ri}" data-si="${si}" data-ii="${ii}" data-d="1" aria-label="Ниже">↓</button><button class="iconb" data-act="tpl-del" data-kind="item" data-ri="${ri}" data-si="${si}" data-ii="${ii}" aria-label="Удалить">✕</button></div></div>`).join("")}
+     <div class="row"><button class="btn sm" data-act="tpl-item-add" data-ri="${ri}" data-si="${si}">+ Позиция</button><button class="btn sm" data-act="tpl-rem-add" data-ri="${ri}" data-si="${si}">+ Напоминание</button></div></div>`).join("")}
+   <button class="btn sm" data-act="tpl-sec-add" data-ri="${ri}">+ Вид работ</button>
+  </div></details>`).join("")}`;
+}
+function viewTeam() {
+    const ppl = team();
+    return `<h1>Команда и данные</h1>
+  <div class="card"><h2>Резервная копия</h2><div class="muted small">${B.mode === "db" ? "Сейчас данные хранятся в общей базе Claude и видны всей команде." : "Сейчас данные хранятся только на этом устройстве."} Копия — это один файл со всеми объектами, актами, шаблонами, командой и фото. Из неё можно восстановить данные на этом или другом устройстве.</div>
+   <div class="row"><button class="btn primary" data-act="bk-export">Скачать резервную копию</button><button class="btn" data-act="bk-import">Восстановить из копии</button></div></div>
+  <div class="muted small">Прорабы, рабочие и подрядчики. Им передаются замечания, их можно похвалить в акте.</div>
+  <div class="card"><label class="field">Ваше имя на этом устройстве (подписывает отметки и подтверждения)<input type="text" id="me" value="${esc(S.me)}" placeholder="Например: Алексей, Foremen"></label></div>
+  <div class="card"><div class="prow"><label class="field">Имя<input type="text" id="p-name" placeholder="Имя и фамилия или компания"></label><label class="field">Роль<select id="p-role">${Object.entries(ROLE).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label><button class="btn primary" data-act="p-add">Добавить</button></div></div>
+  ${ppl.length ? `<div class="list">${ppl.map(p => `<div class="card" style="flex-direction:row;align-items:center"><div class="grow"><b>${esc(p.name)}</b> <span class="muted small">${ROLE[p.role] || ""}</span></div><span class="muted small mono">${allDefects(S.objId).filter(d => d.r.assignee === p.id && d.st !== "closed").length} открытых</span><button class="iconb" data-act="p-del" data-id="${esc(p.id)}" aria-label="Удалить">✕</button></div>`).join("")}</div>` : `<div class="empty">Добавьте прораба и рабочих, чтобы распределять замечания.</div>`}`;
+}
+/* ---------- dialogs ---------- */
+function dialog(html, onSubmit) {
+    $("#layer").innerHTML = `<div class="dialog"><form class="card" id="dlg">${html}<div class="row"><span class="grow"></span><button type="button" class="btn" data-x>Отмена</button><button class="btn primary">Готово</button></div></form></div>`;
+    const f = $("#dlg");
+    f.querySelector("[data-x]").onclick = closeLayer;
+    f.onsubmit = e => { e.preventDefault(); if (onSubmit(new FormData(f)) !== false)
+        closeLayer(); };
+    const first = f.querySelector("input,select");
+    if (first)
+        first.focus();
+}
+function confirmBox(text, label, fn) { dialog(`<h2>${esc(text)}</h2>`, () => { fn(); }); $("#dlg .primary").textContent = label; $("#dlg .primary").classList.add("danger"); }
+function closeLayer() { $("#layer").innerHTML = ""; }
+/* on-screen keyboard (incl. iPad floating keyboard): keep the field being typed in visible */
+(function () {
+    const vv = window.visualViewport, root = document.documentElement;
+    const fit = () => { if (!vv)
+        return; root.style.setProperty("--vvh", vv.height + "px"); root.style.setProperty("--vvt", vv.offsetTop + "px"); };
+    if (vv) {
+        vv.addEventListener("resize", fit);
+        vv.addEventListener("scroll", fit);
+        fit();
+    }
+    const typing = el => el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !/^(checkbox|radio|file|date|button|submit|range|color)$/.test(el.type)));
+    let tm = 0;
+    document.addEventListener("focusin", e => {
+        const el = e.target;
+        if (!typing(el))
+            return;
+        clearTimeout(tm);
+        document.body.classList.add("kb");
+        setTimeout(() => { const h = vv ? vv.height : innerHeight, r = el.getBoundingClientRect(); if (document.activeElement === el && (r.bottom > h * .45 || r.top < 60))
+            try {
+                el.scrollIntoView({ block: "start", behavior: "smooth" });
+            }
+            catch (x) {
+                el.scrollIntoView(true);
+            } }, 350);
+    });
+    document.addEventListener("focusout", () => { clearTimeout(tm); tm = setTimeout(() => { if (!typing(document.activeElement))
+        document.body.classList.remove("kb"); }, 250); });
+})();
+let toastT;
+function toast(t) { clearTimeout(toastT); let el = $(".toast"); if (!el) {
+    el = document.createElement("div");
+    el.className = "toast";
+    el.setAttribute("role", "status");
+    document.body.append(el);
+} el.textContent = t; toastT = setTimeout(() => el.remove(), 3200); }
+function newObject(edit) {
+    const o = edit ? store.objects[S.objId] : {};
+    dialog(`<h2>${edit ? "Объект" : "Новый объект"}</h2><label class="field">Название<input type="text" name="name" required value="${esc(o.name || "")}" placeholder="Злота 44, кв. 12"></label><label class="field">Адрес<input type="text" name="address" value="${esc(o.address || "")}"></label><label class="field">Адрес по-польски (для отчёта клиенту)<input type="text" name="address_pl" value="${esc(o.address_pl || "")}" placeholder="${esc(plCity(o.address || "") || "ul. Złota 44/12, Warszawa")}"></label><label class="field">Клиент<input type="text" name="client" value="${esc(o.client || "")}"></label>${edit ? `<button type="button" class="btn sm danger" id="objDel">Удалить объект со всеми актами</button>` : ""}`, fd => {
+        const data = { name: fd.get("name").trim(), address: fd.get("address").trim(), address_pl: fd.get("address_pl").trim(), client: fd.get("client").trim() };
+        if (!data.name)
+            return false;
+        if (edit)
+            write("objects", S.objId, data, true);
+        else {
+            const id = uid();
+            write("objects", id, Object.assign(Object.assign({}, data), { createdAt: new Date().toISOString() }));
+            S.objId = id;
+            lsSet("fm-obj", id);
+            S.view = "acts";
+            render();
+        }
+    });
+    if (edit)
+        $("#objDel").onclick = () => confirmBox("Удалить объект и все его акты? Это нельзя отменить.", "Удалить", () => { actsOf(S.objId).forEach(a => remove("acts", a.id)); remove("objects", S.objId); S.objId = ""; afterData(); });
+}
+function newAct() {
+    dialog(`<h2>Новый акт</h2><label class="field">Вид приёмки<select name="type">${TYPE_ORDER.map(k => `<option value="${k}">${esc(TYPES[k].name)}</option>`).join("")}</select></label>
+   <label class="field">Дата<input type="date" name="date" value="${today()}"></label><label class="field">Проверяющий<input type="text" name="insp" value="${esc(S.me)}"></label>`, fd => {
+        const type = fd.get("type");
+        const t = tplFor(type);
+        const id = uid();
+        const rooms = clone(t.rooms).map(r => (Object.assign(Object.assign({}, r), { id: uid() })));
+        write("acts", id, { objectId: S.objId, type, date: fd.get("date") || today(), inspector: fd.get("insp").trim(), status: "draft", clientVisible: TYPES[type].audience === "client", rooms, results: {}, createdAt: new Date().toISOString() });
+        S.actId = id;
+        S.view = "act";
+        window.scrollTo(0, 0);
+        render();
+    });
+}
+/* ---------- photo viewer & annotate ---------- */
+function getList(actId, key, list) { const a = store.acts[actId]; return ((a && a.results && a.results[key]) || {})[list] || []; }
+function viewPhoto(actId, key, list, i) {
+    const arr = getList(actId, key, list);
+    const p = arr[i];
+    if (!p)
+        return;
+    $("#layer").innerHTML = `<div class="modal"><div class="stage">${imgTag(p, "")}</div><div class="tools">
+   ${i > 0 ? `<button class="btn" data-m="prev">‹</button>` : ""}<span style="color:#fff;align-self:center" class="mono">${i + 1}/${arr.length}</span>${i < arr.length - 1 ? `<button class="btn" data-m="next">›</button>` : ""}
+   <button class="btn" data-m="mark">Отметить дефект</button><button class="btn" data-m="del">Удалить</button><button class="btn primary" data-m="close">Закрыть</button></div></div>`;
+    $("#layer").querySelector(".modal").onclick = e => {
+        const m = e.target.dataset && e.target.dataset.m;
+        if (!m)
+            return;
+        if (m === "close")
+            closeLayer();
+        if (m === "prev")
+            viewPhoto(actId, key, list, i - 1);
+        if (m === "next")
+            viewPhoto(actId, key, list, i + 1);
+        if (m === "mark")
+            annotate(actId, key, list, i);
+        if (m === "del") {
+            const next = arr.filter((_, j) => j !== i);
+            saveResult(actId, key, { [list]: next });
+            if (String(p.url).startsWith("idb:")) {
+                Local.delPhoto(p.url.slice(4)).catch(() => { });
+            }
+            else if (B.assets && p.id && !p.id.startsWith("local-"))
+                B.assets.delete(p.id).catch(() => { });
+            closeLayer();
+        }
+    };
+}
+function annotate(actId, key, list, i) {
+    const p = getList(actId, key, list)[i];
+    $("#layer").innerHTML = `<div class="modal"><div class="stage"><canvas id="cv"></canvas></div><div class="tools">
+   <button class="btn" data-t="circle" aria-pressed="true">◯ Круг</button><button class="btn" data-t="arrow" aria-pressed="false">➚ Стрелка</button><button class="btn" data-t="pen" aria-pressed="false">✎ Карандаш</button>
+   <button class="btn" data-m="undo">Отменить</button><button class="btn" data-m="close">Закрыть</button><button class="btn primary" data-m="save">Сохранить</button></div></div>`;
+    const cv = $("#cv"), ctx = cv.getContext("2d");
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    let tool = "circle", shapes = [], cur = null;
+    img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k); draw(); };
+    img.onerror = () => toast("Не удалось открыть фото для разметки");
+    photoUrlAsync(p).then(u => { img.src = u; });
+    const lw = () => Math.max(4, cv.width / 180);
+    function draw() {
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        ctx.strokeStyle = "#FF2D20";
+        ctx.fillStyle = "#FF2D20";
+        ctx.lineWidth = lw();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        [...shapes, cur].filter(Boolean).forEach(s => {
+            ctx.beginPath();
+            if (s.t === "pen") {
+                s.pts.forEach((q, j) => j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
+                ctx.stroke();
+            }
+            else if (s.t === "circle") {
+                const rx = Math.abs(s.b[0] - s.a[0]) / 2, ry = Math.abs(s.b[1] - s.a[1]) / 2;
+                ctx.ellipse((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2, Math.max(rx, 2), Math.max(ry, 2), 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            else {
+                const [x1, y1] = s.a, [x2, y2] = s.b;
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+                const ang = Math.atan2(y2 - y1, x2 - x1), h = lw() * 5;
+                ctx.beginPath();
+                ctx.moveTo(x2, y2);
+                ctx.lineTo(x2 - h * Math.cos(ang - .45), y2 - h * Math.sin(ang - .45));
+                ctx.lineTo(x2 - h * Math.cos(ang + .45), y2 - h * Math.sin(ang + .45));
+                ctx.closePath();
+                ctx.fill();
+            }
+        });
+    }
+    const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+    cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); const q = pt(e); cur = tool === "pen" ? { t: "pen", pts: [q] } : { t: tool, a: q, b: q }; draw(); };
+    cv.onpointermove = e => { if (!cur)
+        return; const q = pt(e); if (cur.t === "pen")
+        cur.pts.push(q);
+    else
+        cur.b = q; draw(); };
+    cv.onpointerup = () => { if (cur)
+        shapes.push(cur); cur = null; draw(); };
+    $("#layer").querySelector(".tools").onclick = async (e) => {
+        const d = e.target.dataset || {};
+        if (d.t) {
+            tool = d.t;
+            $("#layer").querySelectorAll("[data-t]").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === tool));
+        }
+        if (d.m === "undo") {
+            shapes.pop();
+            draw();
+        }
+        if (d.m === "close")
+            viewPhoto(actId, key, list, i);
+        if (d.m === "save") {
+            if (!shapes.length) {
+                viewPhoto(actId, key, list, i);
+                return;
+            }
+            e.target.disabled = true;
+            e.target.textContent = "Сохраняю…";
+            try {
+                const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .85));
+                const np = await savePhoto(blob);
+                const arr = getList(actId, key, list).slice();
+                arr[i] = Object.assign(Object.assign({}, np), { marked: true });
+                await saveResult(actId, key, { [list]: arr });
+                viewPhoto(actId, key, list, i);
+            }
+            catch (err) {
+                toast("Не удалось сохранить разметку: " + (err && err.code || "ошибка"));
+                e.target.disabled = false;
+                e.target.textContent = "Сохранить";
+            }
+        }
+    };
+}
+let photoTarget = null;
+async function onFiles(files) {
+    if (!photoTarget || !files.length)
+        return;
+    const { actId, key, list } = photoTarget;
+    toast(`Загружаю фото: ${files.length}…`);
+    for (const f of files) {
+        try {
+            const blob = await prepImage(f);
+            const p = await savePhoto(blob);
+            const arr = getList(actId, key, list).concat([p]);
+            await saveResult(actId, key, { [list]: arr });
+        }
+        catch (e) {
+            toast("Фото не загрузилось: " + (e && e.code || "ошибка"));
+        }
+    }
+    toast("Фото добавлено");
+}
+$("#fileBk").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f)
+    importBackup(f); });
+["#fileCam", "#fileGal"].forEach(s => $(s).addEventListener("change", e => { onFiles([...e.target.files]); e.target.value = ""; }));
+/* ---------- events ---------- */
+function findDef(sk) { const [aid, key] = sk.split("|"); return { aid, key }; }
+document.addEventListener("click", e => {
+    const tab = e.target.closest("[data-tab]");
+    if (tab) {
+        S.view = tab.dataset.tab;
+        lsSet("fm-view", S.view);
+        if (S.view !== "templates")
+            tplDraft = null;
+        window.scrollTo(0, 0);
+        render();
+        return;
+    }
+    const el = e.target.closest("[data-act]");
+    if (!el || $("#layer").contains(el))
+        return;
+    const a = el.dataset.act, d = el.dataset;
+    const act = store.acts[S.actId];
+    switch (a) {
+        case "obj-new":
+            newObject(false);
+            break;
+        case "obj-edit":
+            newObject(true);
+            break;
+        case "act-new":
+            newAct();
+            break;
+        case "act-open":
+            S.actId = d.id;
+            S.view = "act";
+            window.scrollTo(0, 0);
+            render();
+            break;
+        case "back":
+            S.view = "acts";
+            render();
+            break;
+        case "goto-room": {
+            const t = document.getElementById("room-" + d.id);
+            if (t)
+                t.scrollIntoView({ behavior: "smooth", block: "start" });
+            break;
+        }
+        case "tol":
+            el.classList.toggle("clamp");
+            break;
+        case "item-open":
+            S.open[d.key] = true;
+            delete S.collapsed[d.key];
+            render();
+            setTimeout(() => { const t = document.getElementById("c-" + d.key); if (t)
+                t.focus(); }, 30);
+            break;
+        case "item-collapse": {
+            S.collapsed[d.key] = true;
+            S.open[d.key] = false;
+            const t = document.getElementById("c-" + d.key);
+            if (t) {
+                clearTimeout(deb[d.key]);
+                const r = (act.results || {})[d.key] || {};
+                if (t.value !== (r.comment || ""))
+                    saveResult(S.actId, d.key, { comment: t.value });
+            }
+            render();
+            break;
+        }
+        case "remind": {
+            const st = (act.reminders || {})[d.k] || {};
+            write("acts", S.actId, { reminders: { [d.k]: st.done ? { done: false, at: "", by: "" } : { done: true, at: today(), by: S.me || "" } } }, true);
+            break;
+        }
+        case "room-undo": {
+            const u = S.undo;
+            if (!u)
+                break;
+            const patch = {};
+            u.keys.forEach(k => { if (((store.acts[u.actId].results || {})[k] || {}).mark === "ok")
+                patch[k] = { mark: null, updatedAt: new Date().toISOString(), by: S.me }; });
+            S.undo = null;
+            if (Object.keys(patch).length)
+                write("acts", u.actId, { results: patch }, true);
+            else
+                render();
+            toast(`Отменено: ${Object.keys(patch).length}`);
+            break;
+        }
+        case "bk-export":
+            exportBackup();
+            break;
+        case "bk-import":
+            $("#fileBk").click();
+            break;
+        case "mark": {
+            const r = (act.results || {})[d.key] || {};
+            const v = r.mark === d.v ? null : d.v;
+            const patch = { mark: v };
+            if (v === "bad" || v === "star")
+                delete S.collapsed[d.key];
+            if (v === "na")
+                toast("Н/П — не применимо");
+            if (S.undo && S.undo.keys.includes(d.key))
+                S.undo.keys = S.undo.keys.filter(k => k !== d.key);
+            if (v === "bad" && !r.due)
+                patch.due = addDays(today(), 7);
+            if (v === "bad" && act.status === "confirmed" && !r.status)
+                patch.status = "work";
+            saveResult(S.actId, d.key, patch);
+            break;
+        }
+        case "room-ok": {
+            const room = act.rooms.find(r => r.id === d.id);
+            const patch = {};
+            room.sections.forEach(s => s.items.forEach(it => { const k = rkey(room.id, it.id); if (!((act.results || {})[k] || {}).mark)
+                patch[k] = { mark: "ok", updatedAt: new Date().toISOString(), by: S.me }; }));
+            const ks = Object.keys(patch);
+            if (ks.length) {
+                S.undo = { actId: S.actId, roomId: room.id, keys: ks };
+                write("acts", S.actId, { results: patch }, true);
+            }
+            toast(`Принято позиций: ${ks.length}. Отменить можно кнопкой у помещения`);
+            break;
+        }
+        case "room-menu": {
+            const ri = act.rooms.findIndex(r => r.id === d.id);
+            const room = act.rooms[ri];
+            dialog(`<h2>Помещение</h2><label class="field">Название<input type="text" name="name" value="${esc(room.name)}"></label><label class="field">По-польски (для отчёта клиенту)<input type="text" name="pl" value="${esc(room.name_pl || "")}" placeholder="${esc(toPL(room.name))}"></label><button type="button" class="btn sm" id="rmDup">Дублировать (например, Комната 2)</button><button type="button" class="btn sm danger" id="rmDel">Удалить из акта</button>`, fd => { const rooms = clone(act.rooms); rooms[ri].name = fd.get("name").trim() || room.name; rooms[ri].name_pl = fd.get("pl").trim(); write("acts", S.actId, { rooms }, true); });
+            $("#rmDup").onclick = () => { const rooms = clone(act.rooms); const cp = clone(room); cp.id = uid(); cp.name = room.name + " (2)"; rooms.splice(ri + 1, 0, cp); write("acts", S.actId, { rooms }, true); closeLayer(); };
+            $("#rmDel").onclick = () => confirmBox(`Удалить «${room.name}» из акта?`, "Удалить", () => { const rooms = clone(act.rooms); rooms.splice(ri, 1); write("acts", S.actId, { rooms }, true); });
+            break;
+        }
+        case "room-add": {
+            const t = tplFor(act.type);
+            const all = {};
+            TYPE_ORDER.forEach(k => tplFor(k).rooms.forEach(r => { if (!all[r.name])
+                all[r.name] = r; }));
+            dialog(`<h2>Добавить помещение</h2><label class="field">Взять позиции из<select name="src">${Object.keys(all).map(n => `<option>${esc(n)}</option>`).join("")}<option value="">Пустое помещение</option></select></label><label class="field">Название<input type="text" name="name" placeholder="Например: Комната 3"></label>`, fd => {
+                const src = all[fd.get("src")];
+                const room = src ? clone(src) : { sections: [{ id: uid(), name: "Работы", items: [] }] };
+                room.id = uid();
+                room.name = fd.get("name").trim() || (src ? src.name : "Помещение");
+                write("acts", S.actId, { rooms: [...clone(act.rooms), room] }, true);
+            });
+            break;
+        }
+        case "item-add":
+            dialog(`<h2>Новая позиция</h2><label class="field">Название работы<input type="text" name="t" required></label><label class="field">Название по-польски (для отчёта клиенту)<input type="text" name="tpl"></label><label class="field">Допуск / стандарт<textarea name="tol"></textarea></label>`, fd => {
+                const rooms = clone(act.rooms);
+                const sec = rooms.find(r => r.id === d.room).sections.find(s => s.id === d.sec);
+                if (!fd.get("t").trim())
+                    return false;
+                sec.items.push({ id: uid(), title: fd.get("t").trim(), title_pl: fd.get("tpl").trim(), tol: fd.get("tol").trim() });
+                write("acts", S.actId, { rooms }, true);
+            });
+            break;
+        case "act-finish": {
+            const s = stats(Object.assign({}, act));
+            const left = s.n - s.done;
+            dialog(`<h2>Завершить приёмку?</h2><p>${left ? `Не проверено позиций: ${left}. ` : ""}Замечаний: ${s.bad}.${reminders(act).filter(x => !x.done).length ? ` <b style="color:var(--work)">Не выполнено напоминаний: ${reminders(act).filter(x => !x.done).length}</b> (${esc([...new Set(reminders(act).filter(x => !x.done).map(x => x.room.name))].join(", "))}).` : ""} Прораб получит общее задание и должен подтвердить ознакомление.</p><label class="field">Прораб<select name="f"><option value="">—</option>${team().filter(p => p.role === "foreman").map((p, i, fs) => `<option value="${esc(p.id)}"${p.id === act.foremanId || (!act.foremanId && fs.length === 1) ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>`, fd => { write("acts", S.actId, { status: "done", finishedAt: new Date().toISOString(), foremanId: fd.get("f") || act.foremanId || "" }, true); });
+            break;
+        }
+        case "act-reopen":
+            write("acts", S.actId, { status: "draft" }, true);
+            break;
+        case "act-confirm": {
+            const id = d.id || S.actId;
+            const A = store.acts[id];
+            dialog(`<h2>Подтверждение прораба</h2><p>Я ознакомился со списком замечаний. Они переходят в работу.</p><label class="field">Имя прораба<input type="text" name="n" required value="${esc(personName(A.foremanId) || S.me)}"></label>`, fd => {
+                const n = fd.get("n").trim();
+                if (!n)
+                    return false;
+                const res = {};
+                walk(Object.assign({}, A), (room, sec, it, r) => { if (r.mark === "bad" && !r.status)
+                    res[rkey(room.id, it.id)] = { status: "work" }; });
+                write("acts", id, { status: "confirmed", confirmedBy: n, confirmedAt: today(), results: res }, true);
+                toast("Замечания приняты в работу");
+            });
+            break;
+        }
+        case "goto-defects":
+            S.f = { act: S.actId, status: "active", who: "", room: "" };
+            S.view = "defects";
+            window.scrollTo(0, 0);
+            render();
+            break;
+        case "act-del":
+            confirmBox("Удалить этот акт со всеми отметками?", "Удалить", () => { remove("acts", S.actId); S.view = "acts"; render(); });
+            break;
+        case "ph-add":
+            photoTarget = { actId: d.aid || S.actId, key: d.key, list: d.list };
+            $(d.cam ? "#fileCam" : "#fileGal").click();
+            break;
+        case "ph-view":
+            viewPhoto(d.aid || S.actId, d.key, d.list, +d.i);
+            break;
+        case "sel":
+            S.sel[d.sk] = el.checked;
+            renderBulk();
+            break;
+        case "sel-all":
+            document.querySelectorAll("[data-act=sel]").forEach(c => { S.sel[c.dataset.sk] = true; });
+            render();
+            break;
+        case "bulk-clear":
+            S.sel = {};
+            render();
+            break;
+        case "bulk-assign": {
+            const who = $("#b-who").value, due = $("#b-due").value;
+            if (!who) {
+                toast("Выберите исполнителя");
+                break;
+            }
+            const by = {};
+            Object.keys(S.sel).filter(k => S.sel[k]).forEach(sk => { const { aid, key } = findDef(sk); (by[aid] = by[aid] || {})[key] = { assignee: who, due, assignedAt: today() }; });
+            Object.entries(by).forEach(([aid, res]) => write("acts", aid, { results: res }, true));
+            toast(`Передано: ${personName(who)}`);
+            S.sel = {};
+            render();
+            break;
+        }
+        case "fix-open":
+            S.fix[d.sk] = true;
+            render();
+            break;
+        case "fix-cancel":
+            delete S.fix[d.sk];
+            render();
+            break;
+        case "fix-save": {
+            const { aid, key } = findDef(d.sk);
+            const note = (document.getElementById("fx-" + d.sk) || {}).value || "";
+            if (!getList(aid, key, "after").length && !note.trim()) {
+                toast("Добавьте фото «после» или описание");
+                break;
+            }
+            delete S.fix[d.sk];
+            saveResult(aid, key, { status: "fixed", fixNote: note.trim(), fixedAt: today(), fixedBy: S.me });
+            toast("Отмечено как исправленное");
+            break;
+        }
+        case "verify": {
+            const { aid, key } = findDef(d.sk);
+            saveResult(aid, key, { status: "closed", closedAt: today(), closedBy: S.me });
+            break;
+        }
+        case "return": {
+            const { aid, key } = findDef(d.sk);
+            dialog(`<h2>Вернуть в работу</h2><label class="field">Что ещё не так<textarea name="n"></textarea></label>`, fd => { saveResult(aid, key, { status: "work", returnNote: fd.get("n").trim() }); });
+            break;
+        }
+        case "rep-dl": {
+            if (reportIsEmpty()) {
+                toast("Отчёт пустой — смотрите подсказку выше");
+                break;
+            }
+            if (S.rep.lang === "pl") {
+                PL_MISS = new Set();
+                reportHTML();
+                const n = PL_MISS.size;
+                PL_MISS = null;
+                if (n) {
+                    dialog(`<h2>Не всё переведено</h2><p>В отчёте осталось ${n} строк на русском. Переведите их в блоке «Перевод на польский»${B.sample ? " или нажмите «Перевести автоматически»" : ""}.</p>`, () => { });
+                    $("#dlg .primary").textContent = "Понятно";
+                    break;
+                }
+            }
+            downloadReport();
+            break;
+        }
+        case "tr-auto":
+            autoTranslate(el);
+            break;
+        case "rep-share": {
+            hiddenFromClient().forEach(a => write("acts", a.id, { clientVisible: true }, true));
+            toast("Акт теперь виден клиенту");
+            break;
+        }
+        case "rep-copy": {
+            const t = reportText();
+            (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Текст отчёта скопирован"), () => { const r = document.createRange(); r.selectNodeContents($("#paper")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Текст выделен — скопируйте вручную"); });
+            break;
+        }
+        case "p-add": {
+            const n = $("#p-name").value.trim();
+            if (!n)
+                break;
+            const people = team().concat([{ id: uid(), name: n, role: $("#p-role").value }]);
+            write("cfg", "team", { people });
+            break;
+        }
+        case "p-del": {
+            const p = team().find(x => x.id === d.id);
+            confirmBox(`Удалить ${p ? p.name : ""} из команды?`, "Удалить", () => write("cfg", "team", { people: team().filter(x => x.id !== d.id) }));
+            break;
+        }
+        case "tpl-save":
+            write("templates", S.tpl, { rooms: tplDraft.rooms, updatedAt: new Date().toISOString() });
+            tplDraft.dirty = false;
+            toast("Шаблон сохранён");
+            render();
+            break;
+        case "tpl-reset":
+            confirmBox("Вернуть стандартный шаблон? Ваши правки этого шаблона пропадут.", "Вернуть", () => { remove("templates", S.tpl); tplDraft = null; render(); });
+            break;
+        case "tpl-room-add": {
+            const id = uid();
+            tplDraft.rooms.push({ id, name: "Новое помещение", sections: [{ id: uid(), name: "Вид работ", items: [] }] });
+            S.open["tplr" + id] = true;
+            tplDraft.dirty = true;
+            render();
+            break;
+        }
+        case "tpl-sec-add":
+            tplDraft.rooms[d.ri].sections.push({ id: uid(), name: "Новый вид работ", items: [] });
+            tplDraft.dirty = true;
+            render();
+            break;
+        case "tpl-rem-add": {
+            const sc = tplDraft.rooms[d.ri].sections[d.si];
+            sc.reminders = sc.reminders || [];
+            sc.reminders.push({ id: uid(), text: "Сделать сканирование помещения" });
+            tplDraft.dirty = true;
+            render();
+            break;
+        }
+        case "tpl-item-add":
+            tplDraft.rooms[d.ri].sections[d.si].items.push({ id: uid(), title: "Новая позиция", tol: "" });
+            tplDraft.dirty = true;
+            render();
+            break;
+        case "tpl-del": {
+            const t = tplDraft.rooms;
+            if (d.kind === "room")
+                t.splice(d.ri, 1);
+            else if (d.kind === "sec")
+                t[d.ri].sections.splice(d.si, 1);
+            else if (d.kind === "rem")
+                t[d.ri].sections[d.si].reminders.splice(d.mi, 1);
+            else
+                t[d.ri].sections[d.si].items.splice(d.ii, 1);
+            tplDraft.dirty = true;
+            render();
+            break;
+        }
+        case "tpl-mv": {
+            const arr = d.kind === "room" ? tplDraft.rooms : tplDraft.rooms[d.ri].sections[d.si].items;
+            const i = +(d.kind === "room" ? d.ri : d.ii), j = i + +d.d;
+            if (j < 0 || j >= arr.length)
+                break;
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+            tplDraft.dirty = true;
+            render();
+            break;
+        }
+    }
+});
+document.addEventListener("toggle", e => { const d = e.target.closest && e.target.closest("[data-tplroom]"); if (d)
+    S.open["tplr" + d.dataset.tplroom] = d.open; }, true);
+let deb = {};
+document.addEventListener("input", e => {
+    const t = e.target, d = t.dataset;
+    if (d.rfield === "comment") {
+        clearTimeout(deb[d.key]);
+        deb[d.key] = setTimeout(() => saveResult(S.actId, d.key, { comment: t.value }), 900);
+    }
+    if (d.afield === "notes" || d.afield === "inspector") {
+        clearTimeout(deb.a);
+        deb.a = setTimeout(() => write("acts", S.actId, { [d.afield]: t.value }, true), 900);
+    }
+    if (d.tpl) {
+        const r = tplDraft.rooms[d.ri];
+        if (d.tpl === "room")
+            r.name = t.value;
+        else if (d.tpl === "sec")
+            r.sections[d.si].name = t.value;
+        else if (d.tpl === "rem")
+            r.sections[d.si].reminders[d.mi].text = t.value;
+        else if (d.tpl === "rem_soft")
+            r.sections[d.si].reminders[d.mi].soft = t.checked;
+        else if (d.tpl === "room_pl")
+            r.name_pl = t.value;
+        else if (d.tpl === "sec_pl")
+            r.sections[d.si].name_pl = t.value;
+        else
+            r.sections[d.si].items[d.ii][d.tpl] = t.value;
+        if (!tplDraft.dirty) {
+            tplDraft.dirty = true;
+            const b = document.querySelector("[data-act=tpl-save]");
+            if (b)
+                b.disabled = false;
+        }
+    }
+    if (t.id === "me") {
+        S.me = t.value;
+        lsSet("fm-me", S.me);
+    }
+    if (t.classList && t.classList.contains("tr-in")) {
+        t.style.height = "auto";
+        t.style.height = t.scrollHeight + "px";
+    }
+});
+document.addEventListener("change", e => {
+    const t = e.target, d = t.dataset;
+    if (t.id === "objSelect") {
+        S.objId = t.value;
+        lsSet("fm-obj", t.value);
+        S.sel = {};
+        S.f.act = "";
+        S.rep.act = "";
+        if (S.view === "act")
+            S.view = "acts";
+        render();
+        return;
+    }
+    if (d.rfield) {
+        const v = t.type === "checkbox" ? t.checked : t.value;
+        if (d.rfield === "comment") {
+            clearTimeout(deb[d.key]);
+        }
+        saveResult(S.actId, d.key, { [d.rfield]: v });
+        return;
+    }
+    if (t.dataset && t.dataset.plsrc !== undefined) {
+        savePL([[t.dataset.plsrc, t.value.trim()]]);
+        return;
+    }
+    if (d.afield && d.afield !== "notes" && d.afield !== "inspector") {
+        write("acts", S.actId, { [d.afield]: t.type === "checkbox" ? t.checked : t.value }, true);
+        return;
+    }
+    if (d.afield) {
+        clearTimeout(deb.a);
+        write("acts", S.actId, { [d.afield]: t.value }, true);
+        return;
+    }
+    if (t.id && t.id.startsWith("f-")) {
+        S.f[t.id.slice(2)] = t.value;
+        render();
+        return;
+    }
+    if (t.id && t.id.startsWith("r-")) {
+        S.rep[t.id.slice(2)] = t.value;
+        render();
+        return;
+    }
+    if (t.id === "tpl-type") {
+        if (tplDraft && tplDraft.dirty) {
+            toast("Сначала сохраните изменения шаблона");
+            t.value = S.tpl;
+            return;
+        }
+        S.tpl = t.value;
+        tplDraft = null;
+        render();
+    }
+});
+$("#objAdd").onclick = () => newObject(false);
+window.addEventListener("resize", () => document.documentElement.style.setProperty("--hdr", $("#hdr").offsetHeight + "px"));
+render();
+initBackend().catch(() => { if (!S.loaded)
+    goLocal(); });
+setTimeout(() => { if (!S.loaded)
+    goLocal(); }, 20000);
+window.__fmBoot = 1;
+</script>
+
+</body></html>
