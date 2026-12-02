@@ -160,6 +160,7 @@ textarea{min-height:64px;resize:vertical}
 .rule{font-size:14px;line-height:1.4;padding:10px 12px;border-radius:10px;background:var(--bad-soft,#fbeae6);color:var(--ink);border-left:4px solid var(--bad)}
 .measure input{max-width:160px}
 .linkb{border:0;background:none;padding:0 2px;color:var(--gold-ink,var(--ink));font:inherit;text-decoration:underline;cursor:pointer}
+.entry{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--sunk);border:1px solid var(--line)}
 .ihint{font-size:13px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
 .marks{display:flex;gap:8px;flex-shrink:0}
 .mk{position:relative;width:62px;height:62px;border-radius:20px;border:1px solid transparent;background-color:var(--surface);background-image:var(--raise);box-shadow:var(--raise-shadow);font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:transform .08s}
@@ -537,7 +538,7 @@ async function saveFile(filename, blob) {
 }
 function blobToDataURL(b) { return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); }
 async function dataURLToBlob(u) { return await (await fetch(u)).blob(); }
-function photoRefs() { const out = []; Object.values(store.acts).forEach(a => { (a.photos || []).forEach(p => out.push(p)); Object.values(a.results || {}).forEach(r => ["photos", "after"].forEach(l => (r[l] || []).forEach(p => out.push(p)))); }); return out; }
+function photoRefs() { const out = []; Object.values(store.acts).forEach(a => { (a.photos || []).forEach(p => out.push(p)); Object.values(a.entries || {}).forEach(e => (e.photos || []).forEach(p => out.push(p))); Object.values(a.results || {}).forEach(r => ["photos", "after"].forEach(l => (r[l] || []).forEach(p => out.push(p)))); }); return out; }
 async function exportBackup() {
     toast("Собираю резервную копию…");
     const photos = {};
@@ -586,6 +587,12 @@ async function importBackup(file) {
                     if (coll === "acts" && doc.photos)
                         doc.photos = fix(doc.photos);
                     if (coll === "acts")
+                        for (const k in (doc.entries || {})) {
+                            const en = doc.entries[k];
+                            if (en && en.photos)
+                                en.photos = fix(en.photos);
+                        }
+                    if (coll === "acts")
                         for (const k in (doc.results || {})) {
                             const r = doc.results[k];
                             if (r.photos)
@@ -631,6 +638,7 @@ function sortedObjects() { return Object.entries(store.objects).map(([id, o]) =>
 function actsOf(objId) { return Object.entries(store.acts).map(([id, a]) => (Object.assign(Object.assign({}, a), { id }))).filter(a => a.objectId === objId).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || "")); }
 function team() { return (store.cfg.team && store.cfg.team.people) || []; }
 function personName(id) { const p = team().find(p => p.id === id); return p ? p.name : ""; }
+function actEntries(act, all) { return Object.entries(act.entries || {}).map(([id, e]) => (Object.assign(Object.assign({}, e), { id }))).filter(e => !e.deleted && (all || (e.text || "").trim() || (e.photos || []).length)).sort((a, b) => (a.at || "").localeCompare(b.at || "")); }
 function isToolSec(sec) { const r = sec.reminders || []; return r.length > 0 && r.every(x => x.soft); }
 function normTools(rooms) { return (rooms || []).map(room => (Object.assign(Object.assign({}, room), { sections: room.sections.map(sec => isToolSec(sec) && sec.items.length ? Object.assign(Object.assign({}, sec), { reminders: [...sec.reminders, ...sec.items.map(it => ({ id: it.id, text: it.title, soft: true }))], items: [] }) : sec) }))); }
 function tplFor(type) { const t = store.templates[type]; return t && t.rooms ? Object.assign(Object.assign(Object.assign({}, TYPES[type]), t), { rooms: normTools(t.rooms) }) : TYPES[type]; }
@@ -761,12 +769,16 @@ function viewAct() {
    <div class="bar"><i class="o" style="width:${w(s.ok)}"></i><i class="s" style="width:${w(s.star)}"></i><i class="x" style="width:${w(s.bad)}"></i><i class="n" style="width:${w(s.na)}"></i></div>
    <div class="counts"><span>Проверено <b>${s.done}/${s.n}</b></span><span style="color:var(--ok)">✓ Принято <b>${s.ok}</b></span><span style="color:var(--bad)">✕ Замечаний <b>${s.bad}</b></span><span style="color:var(--star)">★ Отлично <b>${s.star}</b></span></div>
   </div>
-  <div class="rooms" id="roomsNav">${roomsNav}<button type="button" data-act="room-add">+ Помещение</button></div>
+  <div class="rooms" id="roomsNav">${roomsNav}<button type="button" data-act="room-add">+ Помещение</button><button type="button" data-act="goto-notes">💬 Комментарий к акту${(act.notes ? 1 : 0) + actEntries(act).length ? `<span class="mono">${(act.notes ? 1 : 0) + actEntries(act).length}</span>` : ""}</button></div>
   ${(act.rooms || []).map(room => `<section class="room" id="room-${esc(room.id)}"><div class="roomhead"><h2>${esc(room.name)}</h2><div class="row">${S.undo && S.undo.actId === S.actId && S.undo.roomId === room.id ? `<button class="btn sm undo" data-act="room-undo">↶ Отменить «принято» (${S.undo.keys.length})</button>` : !room.sections.some(sc => sc.items.length) ? "" : `<button class="btn sm" data-act="room-ok" data-id="${esc(room.id)}" title="Отметить все непроверенные позиции как принятые">✓ Остальное принято</button>`}<button class="btn sm" data-act="room-menu" data-id="${esc(room.id)}">⋯</button></div></div>
    ${room.sections.map(sec => `<div class="section"><h3><span>${esc(sec.name)}</span><button class="iconb" data-act="item-add" data-room="${esc(room.id)}" data-sec="${esc(sec.id)}" title="${isToolSec(sec) ? "Добавить инструмент" : "Добавить позицию"}">+</button></h3>${softHTML(act, room, sec)}${(sec.reminders || []).filter(rm => !rm.soft).map(rm => reminderHTML(act, room, rm)).join("")}${sec.items.map(it => itemHTML(act, room, sec, it)).join("")}</div>`).join("")}
   </section>`).join("")}
-  <div class="card"><label class="field">Общий комментарий к акту<textarea id="a-notes" data-afield="notes" placeholder="Дополнительная информация">${esc(act.notes || "")}</textarea></label>
+  <div class="card" id="act-notes"><h2>Общий комментарий к акту</h2><label class="field">Комментарий<textarea id="a-notes" data-afield="notes" placeholder="Дополнительная информация">${esc(act.notes || "")}</textarea></label>
    <div class="photos">${(act.photos || []).map((p, i) => `<button class="ph" data-act="ph-view" data-key="_act" data-list="photos" data-i="${i}">${imgTag(p, "Фото " + (i + 1))}</button>`).join("")}<button class="addph" data-act="ph-add" data-cam="1" data-key="_act" data-list="photos"><big>📷</big>Сделать фото</button><button class="addph" data-act="ph-add" data-key="_act" data-list="photos"><big>🖼</big>Прикрепить</button></div>
+   ${actEntries(act, true).map((e, i) => `<div class="entry"><div class="row"><b class="grow">Запись ${i + 2}</b><span class="muted small">${e.at ? fmtD(e.at) : ""}${e.by ? " · " + esc(e.by) : ""}</span><button class="iconb" data-act="entry-del" data-id="${esc(e.id)}" aria-label="Удалить запись">✕</button></div>
+    <textarea id="en-${esc(e.id)}" data-entry="${esc(e.id)}" placeholder="Комментарий">${esc(e.text || "")}</textarea>
+    <div class="photos">${(e.photos || []).map((p, j) => `<button class="ph" data-act="ph-view" data-key="_e:${esc(e.id)}" data-list="photos" data-i="${j}">${imgTag(p, "Фото " + (j + 1))}</button>`).join("")}<button class="addph" data-act="ph-add" data-cam="1" data-key="_e:${esc(e.id)}" data-list="photos"><big>📷</big>Сделать фото</button><button class="addph" data-act="ph-add" data-key="_e:${esc(e.id)}" data-list="photos"><big>🖼</big>Прикрепить</button></div></div>`).join("")}
+   <button class="btn" data-act="entry-add">+ Ещё комментарий с фото</button>
    <div class="actfoot">
     ${act.status === "draft" || !act.status ? `<button class="btn primary" data-act="act-finish">Завершить приёмку и передать прорабу</button>` : ""}
     ${act.status === "done" ? `<button class="btn okb" data-act="act-confirm">Прораб: ознакомлен, принять замечания в работу</button><button class="btn sm" data-act="act-reopen">Вернуть в черновик</button>` : ""}
@@ -1001,7 +1013,7 @@ const REPORT_CSS = `.rp{--ink:#2f2f2f;--gold:#b28d53;--muted:#6b6b67;--line:#ded
 .rp .c-ok{color:#3f7d4e}.rp .c-bad{color:#b3412f}.rp .c-star{color:#94713d}.rp .c-na{color:#8c8a84}
 .rp .meta{color:var(--muted);font-size:14px;margin:4px 0}
 .rp .def{background:#fff;border:1px solid var(--line);border-left:5px solid #b3412f;border-radius:12px;padding:14px;margin:10px 0;box-shadow:0 2px 10px rgba(47,47,47,.05);page-break-inside:avoid}
-.rp .def.work{border-left-color:#b98a0e}.rp .def.fixed{border-left-color:#2f6da8}.rp .def.closed{border-left-color:#3f7d4e}.rp .def.star{border-left-color:#b28d53}
+.rp .def.work{border-left-color:#b98a0e}.rp .def.fixed{border-left-color:#2f6da8}.rp .def.closed{border-left-color:#3f7d4e}.rp .def.star{border-left-color:#b28d53}.rp .def.note{border-left-color:#8c8a84}
 .rp .where{font-size:13px;color:var(--muted)}.rp .tt{font-weight:700;font-size:16px;margin:2px 0 4px}
 .rp .row{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:6px}.rp .row b{color:var(--ink)}
 .rp .st{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:12px}
@@ -1024,7 +1036,7 @@ function reportHTML(forFile) {
     const photos = (r, withAfter) => { const a = (r.photos || []).map(img).join(""), b = withAfter ? (r.after || []).map(img).join("") : ""; return a || b ? `<div class="ph">${a ? `<span>${L.before}</span>${a}` : ""}${b ? `<span>${L.after}</span>${b}` : ""}</div>` : ""; };
     const sub = R.aud === "worker" ? (rn(lg, personName(R.who)) || "—") : "";
     let h = `<div class="wrapr"><div class="head"><div class="logo">FOREMEN<b>.</b></div><div class="eyebrow">${lg === "pl" ? "Wykończenia pod klucz" : "Ремонт под ключ"}</div><h1>${esc(L.title[R.aud])}${sub ? ": " + esc(sub) : ""}</h1><p>${L.obj}: ${esc(lg === "pl" ? plName(plCity(obj.name || "")) : (obj.name || ""))}${obj.address ? ", " + esc(lg === "pl" ? (obj.address_pl || plName(plCity(obj.address))) : obj.address) : ""} · ${L.made}: ${fmtD(today())}</p></div>`;
-    if (!model.length || model.every(m => !m.rows.length))
+    if (!model.some(repHas))
         return h + `<p class="meta">${L.nodata} ${R.aud === "client" ? L.noClient : ""}</p></div>`;
     model.forEach(({ act, rows }) => {
         const s = stats(act);
@@ -1046,12 +1058,14 @@ function reportHTML(forFile) {
         if (R.aud !== "client" && rem.length) {
             h += `<h3>${L.rem}</h3>` + rem.map(x => `<div class="rem">${x.done ? "✅" : "⬜"} <b>${esc(rt(lg, x.rm.text))}</b> · ${esc(rt(lg, x.room.name, x.room.name_pl))} · ${x.done ? L.done + " " + fmtD(((act.reminders || {})[remKey(x.room.id, x.rm.id)] || {}).at) : `<b style="color:#b3412f">${L.notDone}</b>`}</div>`).join("");
         }
-        if (R.aud !== "worker" && (act.notes || (act.photos || []).length))
-            h += `<h3>${L.note}</h3>${act.notes ? `<p>${esc(rt(lg, act.notes))}</p>` : ""}${(act.photos || []).length ? `<div class="ph">${act.photos.map(img).join("")}</div>` : ""}`;
+        const ents = actEntries(act);
+        if (R.aud !== "worker" && (act.notes || (act.photos || []).length || ents.length))
+            h += `<h3>${L.note}</h3>${act.notes ? `<p>${esc(rt(lg, act.notes))}</p>` : ""}${(act.photos || []).length ? `<div class="ph">${act.photos.map(img).join("")}</div>` : ""}${ents.map(e => `<div class="def note">${e.text ? `<div>${esc(rt(lg, e.text))}</div>` : ""}${(e.photos || []).length ? `<div class="ph">${e.photos.map(img).join("")}</div>` : ""}</div>`).join("")}`;
     });
     return h + `<div class="foot"><b style="color:#2f2f2f">FOREMEN<span style="color:#b28d53">.</span></b> · ${L.foot}</div></div>`;
 }
-function reportIsEmpty() { const m = reportModel(); return !m.length || m.every(x => !x.rows.length); }
+function repHas(m) { return m.rows.length > 0 || (S.rep.aud !== "worker" && !!(m.act.notes || (m.act.photos || []).length || actEntries(m.act).length)); }
+function reportIsEmpty() { return !reportModel().some(repHas); }
 function hiddenFromClient() { const R = S.rep; let acts = actsOf(S.objId); if (R.act)
     acts = acts.filter(a => a.id === R.act); return acts.filter(a => !a.clientVisible && stats(a).done > 0); }
 function emptyHint() {
@@ -1127,7 +1141,7 @@ function viewReports() {
 function reportText() { const el = document.createElement("div"); el.innerHTML = reportHTML(); el.querySelectorAll(".def,.rem,h1,h2,h3,p,.sum,.row,.where,.tt").forEach(x => x.after("\n")); return el.textContent.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim(); }
 async function downloadReport() {
     const urls = [];
-    reportModel().forEach(m => { m.rows.forEach(x => [...(x.r.photos || []), ...(x.r.after || [])].forEach(p => urls.push(p.url))); (m.act.photos || []).forEach(p => urls.push(p.url)); });
+    reportModel().forEach(m => { m.rows.forEach(x => [...(x.r.photos || []), ...(x.r.after || [])].forEach(p => urls.push(p.url))); (m.act.photos || []).forEach(p => urls.push(p.url)); actEntries(m.act).forEach(e => (e.photos || []).forEach(p => urls.push(p.url))); });
     const map = {};
     if (urls.length)
         toast("Готовлю фото для отчёта…");
@@ -1303,8 +1317,10 @@ async function reportPDF() {
     const want = [];
     model.forEach(({ act, rows }) => { rows.forEach(x => { if (x.r.mark === "bad")
         want.push(...(x.r.photos || []), ...(x.r.after || [])); if (x.r.mark === "star")
-        want.push(...(x.r.photos || [])); }); if (R.aud !== "worker")
-        want.push(...(act.photos || [])); });
+        want.push(...(x.r.photos || [])); }); if (R.aud !== "worker") {
+        want.push(...(act.photos || []));
+        actEntries(act).forEach(e => want.push(...(e.photos || [])));
+    } });
     if (want.length)
         toast("Готовлю фото для PDF…");
     for (const p of want) {
@@ -1373,7 +1389,7 @@ async function reportPDF() {
     ctx.fillStyle = "#D9D4CA";
     ctx.fillText(`${L.obj}: ${objName}${addr ? ", " + addr : ""} · ${L.made}: ${fmtD(today())}`.slice(0, 120), M + 18, y + hh - 16);
     y += hh + 18;
-    if (!model.length || model.every(m => !m.rows.length)) {
+    if (!model.some(repHas)) {
         text(L.nodata + " " + (R.aud === "client" ? L.noClient : ""), 11, 400, C.muted);
     }
     model.forEach(({ act, rows }) => {
@@ -1442,7 +1458,8 @@ async function reportPDF() {
             text(L.rem.toUpperCase(), 9, 700, C.gold);
             rem.forEach(x => text(`${x.done ? "✓" : "○"} ${rt(lg, x.rm.text)} · ${rt(lg, x.room.name, x.room.name_pl)} · ${x.done ? L.done : L.notDone}`, 10, x.done ? 400 : 700, x.done ? C.ink : C.open));
         }
-        if (R.aud !== "worker" && (act.notes || (act.photos || []).length)) {
+        const ents = actEntries(act);
+        if (R.aud !== "worker" && (act.notes || (act.photos || []).length || ents.length)) {
             need(30);
             y += 4;
             text(L.note.toUpperCase(), 9, 700, C.gold);
@@ -1450,6 +1467,8 @@ async function reportPDF() {
                 text(rt(lg, act.notes), 10, 400, C.ink);
             y += 4;
             photoRows(act.photos || [], "", "");
+            ents.forEach(e => { y += 4; ctx.fillStyle = C.line; ctx.fillRect(M, y, CW, 1); y += 8; if (e.text)
+                text(rt(lg, e.text), 10, 400, C.ink); y += 4; photoRows(e.photos || [], "", ""); });
         }
         y += 14;
     });
@@ -1482,8 +1501,10 @@ async function downloadPDF() {
 }
 /* ---------- photo viewer & annotate ---------- */
 function getList(actId, key, list) { const a = store.acts[actId]; if (key === "_act")
-    return (a && a.photos) || []; return ((a && a.results && a.results[key]) || {})[list] || []; }
-function setList(actId, key, list, arr) { return key === "_act" ? write("acts", actId, { photos: arr }, true) : saveResult(actId, key, { [list]: arr }); }
+    return (a && a.photos) || []; if (key.startsWith("_e:"))
+    return ((a && a.entries && a.entries[key.slice(3)]) || {}).photos || []; return ((a && a.results && a.results[key]) || {})[list] || []; }
+function setList(actId, key, list, arr) { if (key.startsWith("_e:"))
+    return write("acts", actId, { entries: { [key.slice(3)]: { photos: arr } } }, true); return key === "_act" ? write("acts", actId, { photos: arr }, true) : saveResult(actId, key, { [list]: arr }); }
 function viewPhoto(actId, key, list, i) {
     const arr = getList(actId, key, list);
     const p = arr[i];
@@ -1738,6 +1759,28 @@ document.addEventListener("click", e => {
             S.view = "acts";
             render();
             break;
+        case "goto-notes": {
+            const t = document.getElementById("act-notes");
+            if (t)
+                t.scrollIntoView({ behavior: "smooth", block: "start" });
+            break;
+        }
+        case "entry-add": {
+            const id = uid();
+            write("acts", S.actId, { entries: { [id]: { text: "", photos: [], at: new Date().toISOString(), by: S.me || "" } } }, true).then(() => setTimeout(() => { const t = document.getElementById("en-" + id); if (t)
+                t.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60));
+            break;
+        }
+        case "entry-del": {
+            const e = ((act.entries || {})[d.id]) || {};
+            const has = (e.text || "").trim() || (e.photos || []).length;
+            const go = () => write("acts", S.actId, { entries: { [d.id]: { deleted: true } } }, true);
+            if (has)
+                confirmBox("Удалить эту запись с комментарием и фото?", "Удалить", go);
+            else
+                go();
+            break;
+        }
         case "goto-room": {
             const t = document.getElementById("room-" + d.id);
             if (t)
@@ -2119,6 +2162,10 @@ document.addEventListener("input", e => {
         clearTimeout(deb[d.key]);
         deb[d.key] = setTimeout(() => saveResult(S.actId, d.key, { comment: t.value }), 900);
     }
+    if (d.entry) {
+        clearTimeout(deb["e" + d.entry]);
+        deb["e" + d.entry] = setTimeout(() => write("acts", S.actId, { entries: { [d.entry]: { text: t.value } } }, true), 900);
+    }
     if (d.afield === "notes" || d.afield === "inspector") {
         clearTimeout(deb.a);
         deb.a = setTimeout(() => write("acts", S.actId, { [d.afield]: t.value }, true), 900);
@@ -2178,6 +2225,11 @@ document.addEventListener("change", e => {
     }
     if (t.dataset && t.dataset.plsrc !== undefined) {
         savePL([[t.dataset.plsrc, t.value.trim()]]);
+        return;
+    }
+    if (d.entry) {
+        clearTimeout(deb["e" + d.entry]);
+        write("acts", S.actId, { entries: { [d.entry]: { text: t.value } } }, true);
         return;
     }
     if (d.afield && d.afield !== "notes" && d.afield !== "inspector") {
