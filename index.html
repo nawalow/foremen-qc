@@ -99,6 +99,12 @@ h3{font-size:12px;margin:0;text-transform:uppercase;letter-spacing:.1em;color:va
 .field{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);min-width:0}
 input[type=text],input[type=date],select,textarea{width:100%;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--sunk);box-shadow:var(--field-shadow);color:var(--ink);font-size:16px}
 textarea{min-height:64px;resize:vertical}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.grid4 .field>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid4 input,.grid4 select{width:100%;min-width:0;height:48px;box-sizing:border-box;margin:0;-webkit-appearance:none;appearance:none}
+.grid4 select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 18px) 21px,calc(100% - 13px) 21px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:30px}
+@media (max-width:900px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.grid4{grid-template-columns:1fr}}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--soft-card);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .list{display:flex;flex-direction:column;gap:10px}
@@ -321,7 +327,8 @@ const TYPES = {}; // id -> {id,name,audience,rooms}
 const TYPE_ORDER = ["dev", "rough", "tile", "final"];
 const STATUS = { open: "Открыто", work: "В работе", fixed: "Исправлено, ждёт повторной проверки", closed: "Проверено, закрыто" };
 const MARK = { ok: "Принято", bad: "Замечание", star: "Отлично", na: "Не применимо" };
-const ROLE = { foreman: "Прораб", worker: "Рабочий", sub: "Подрядчик" };
+const ROLE = { foreman: "Прораб", manager: "Менеджер", worker: "Исполнитель", sub: "Подрядчик" };
+function pickPeople(role, cur) { const all = team(); const f = all.filter(p => p.role === role || p.id === cur); return f.length ? f : all; }
 function uid() { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
 function esc(s) { return String(s !== null && s !== void 0 ? s : "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function today() { const d = new Date(); return d.toISOString().slice(0, 10); }
@@ -635,7 +642,7 @@ async function savePhoto(blob) {
     return { id: "local-" + uid(), url: await blobToDataURL(small) };
 }
 /* ---------- state ---------- */
-const S = { loaded: false, view: lsGet("fm-view", "acts"), objId: "", actId: "", open: {}, sel: {}, f: { act: "", status: "active", who: "", room: "" }, rep: { act: "", aud: "client", who: "", lang: "pl" }, tpl: "dev", fix: {}, collapsed: {}, undo: null, me: lsGet("fm-me", "") };
+const S = { loaded: false, view: lsGet("fm-view", "acts"), objId: "", actId: "", open: {}, sel: {}, f: { act: "", status: "active", who: "", room: "" }, rep: { act: "", aud: "client", who: "", lang: "pl" }, tpl: "dev", fix: {}, collapsed: {}, undo: null, me: lsGet("fm-me", "") || "Artur Koush" };
 function sortedObjects() { return Object.entries(store.objects).map(([id, o]) => (Object.assign(Object.assign({}, o), { id }))).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")); }
 function actsOf(objId) { return Object.entries(store.acts).map(([id, a]) => (Object.assign(Object.assign({}, a), { id }))).filter(a => a.objectId === objId).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || "")); }
 function team() { return (store.cfg.team && store.cfg.team.people) || []; }
@@ -806,10 +813,11 @@ function viewAct() {
     const w = x => s.n ? (x / s.n * 100).toFixed(1) + "%" : "0";
     return `<div class="row"><button class="btn sm" data-act="back">‹ Акты</button><span class="grow"></span>${actStatusPill(act)}<button class="btn sm danger" data-act="act-del" data-id="${esc(S.actId)}">🗑 Удалить акт</button></div>
   <div class="card acthead"><h1>${esc(((_a = TYPES[act.type]) === null || _a === void 0 ? void 0 : _a.name) || "Акт")}</h1>
-   <div class="grid2">
-    <label class="field">Дата<input type="date" id="a-date" value="${esc(act.date || "")}" data-afield="date"></label>
-    <label class="field">Проверяющий<input type="text" id="a-insp" value="${esc(act.inspector || "")}" data-afield="inspector"></label>
-    <label class="field">Прораб объекта<select id="a-foreman" data-afield="foremanId"><option value="">—</option>${team().map(p => `<option value="${esc(p.id)}"${p.id === act.foremanId ? " selected" : ""}>${esc(p.name)} (${ROLE[p.role] || ""})</option>`).join("")}</select></label>
+   <div class="grid4">
+    <label class="field"><span>Дата</span><input type="date" id="a-date" value="${esc(act.date || "")}" data-afield="date"></label>
+    <label class="field"><span>Проверяющий</span><input type="text" id="a-insp" value="${esc(act.inspector || "")}" data-afield="inspector"></label>
+    <label class="field"><span>Прораб</span><select id="a-foreman" data-afield="foremanId"><option value="">—</option>${pickPeople("foreman", act.foremanId).map(p => `<option value="${esc(p.id)}"${p.id === act.foremanId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
+    <label class="field"><span>Менеджер</span><select id="a-manager" data-afield="managerId"><option value="">—</option>${pickPeople("manager", act.managerId).map(p => `<option value="${esc(p.id)}"${p.id === act.managerId ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
    </div>
    <label class="chk"><input type="checkbox" id="a-client" data-afield="clientVisible"${act.clientVisible ? " checked" : ""}> Акт доступен клиенту (без внутренних комментариев)</label>
    <div class="bar"><i class="o" style="width:${w(s.ok)}"></i><i class="s" style="width:${w(s.star)}"></i><i class="x" style="width:${w(s.bad)}"></i><i class="n" style="width:${w(s.na)}"></i></div>
@@ -958,12 +966,12 @@ function renderBulk() {
    The report is plain HTML + inline CSS (no scripts), so the downloaded file also opens in phone/tablet
    file previews (iOS Files, mail, messengers) where JavaScript never runs. */
 const RL = {
-    ru: { lang: "ru", title: { client: "Отчёт по приёмке для клиента", foreman: "Отчёт по приёмке для прораба", worker: "Задание исполнителю" }, obj: "Объект", made: "Сформирован", insp: "Проверяющий",
+    ru: { lang: "ru", title: { client: "Отчёт по приёмке для клиента", foreman: "Отчёт по приёмке для прораба", manager: "Отчёт по приёмке для менеджера", worker: "Задание исполнителю" }, fm: "Прораб", mg: "Менеджер", obj: "Объект", made: "Сформирован", insp: "Проверяющий",
         checked: (d, n) => `Проверено позиций: ${d} из ${n}`, ok: "принято", bad: "замечаний", star: "отлично", na: "не применимо", ack: d => `Прораб ознакомлен ${d}`,
         noBad: "Замечаний нет.", defects: "Замечания", stars: "Отличная работа", rem: "Напоминания", done: "Выполнено", notDone: "Не выполнено", note: "Комментарий к акту",
         fix: "Исправление", meas: "Замер", before: "До", after: "После", who: "Исполнитель", due: "Срок", praise: "Похвала", nodata: "Нет данных для этого отчёта.", noClient: "Проверьте, что у акта включено «Акт доступен клиенту».",
         st: { open: "Открыто", work: "В работе", fixed: "Исправлено, ждёт повторной проверки", closed: "Проверено, закрыто" }, foot: "акт приёмки", file: "Отчёт" },
-    pl: { lang: "pl", title: { client: "Protokół odbioru dla klienta", foreman: "Protokół odbioru dla kierownika robót", worker: "Zlecenie dla wykonawcy" }, obj: "Obiekt", made: "Data sporządzenia", insp: "Sprawdzający",
+    pl: { lang: "pl", title: { client: "Protokół odbioru dla klienta", foreman: "Protokół odbioru dla kierownika robót", manager: "Protokół odbioru dla menedżera", worker: "Zlecenie dla wykonawcy" }, fm: "Kierownik robót", mg: "Menedżer", obj: "Obiekt", made: "Data sporządzenia", insp: "Sprawdzający",
         checked: (d, n) => `Sprawdzono pozycji: ${d} z ${n}`, ok: "zaakceptowano", bad: "usterek", star: "wyróżnień", na: "nie dotyczy", ack: d => `Kierownik robót zapoznał się ${d}`,
         noBad: "Brak usterek.", defects: "Usterki", stars: "Wyróżnienia za jakość", rem: "Przypomnienia", done: "Wykonano", notDone: "Nie wykonano", note: "Uwagi do protokołu",
         fix: "Poprawka", meas: "Pomiar", before: "Przed", after: "Po", who: "Wykonawca", due: "Termin", praise: "Wyróżnienie", nodata: "Brak danych do tego raportu.", noClient: "Sprawdź, czy protokół jest udostępniony klientowi.",
@@ -1086,7 +1094,7 @@ function reportHTML(forFile) {
         return h + `<p class="meta">${L.nodata} ${R.aud === "client" ? L.noClient : ""}</p></div>`;
     model.forEach(({ act, rows }) => {
         const s = stats(act);
-        h += `<h2>${esc(rt(lg, TYPES[act.type] && TYPES[act.type].name))} · ${fmtD(act.date)}</h2><div class="meta">${L.insp}: ${esc(rn(lg, act.inspector) || "—")}${act.status === "confirmed" ? " · " + L.ack(fmtD(act.confirmedAt)) : ""}</div>
+        h += `<h2>${esc(rt(lg, TYPES[act.type] && TYPES[act.type].name))} · ${fmtD(act.date)}</h2><div class="meta">${L.insp}: ${esc(rn(lg, act.inspector) || "—")}${R.aud !== "client" && act.foremanId ? ` · ${L.fm}: ${esc(rn(lg, personName(act.foremanId)))}` : ""}${R.aud !== "client" && act.managerId ? ` · ${L.mg}: ${esc(rn(lg, personName(act.managerId)))}` : ""}${act.status === "confirmed" ? " · " + L.ack(fmtD(act.confirmedAt)) : ""}</div>
      <div class="sum"><span class="chip">${L.checked(s.done, s.n)}</span><span class="chip c-ok">✓ ${L.ok}: ${s.ok}</span><span class="chip c-bad">✕ ${L.bad}: ${s.bad}</span><span class="chip c-star">★ ${L.star}: ${s.star}</span>${s.na ? `<span class="chip c-na">${L.na}: ${s.na}</span>` : ""}</div>`;
         const bad = rows.filter(x => x.r.mark === "bad"), star = rows.filter(x => x.r.mark === "star");
         h += `<h3>${L.defects}</h3>`;
@@ -1177,7 +1185,7 @@ function viewReports() {
     const acts = actsOf(S.objId);
     return `<h1>Отчёты</h1><div class="card"><div class="grid2">
    <label class="field">Акт<select id="r-act"><option value="">Все акты объекта</option>${acts.map(a => `<option value="${esc(a.id)}"${a.id === R.act ? " selected" : ""}>${esc(TYPES[a.type] && TYPES[a.type].name)} · ${fmtD(a.date)}</option>`).join("")}</select></label>
-   <label class="field">Кому<select id="r-aud"><option value="client"${R.aud === "client" ? " selected" : ""}>Клиенту — без внутренних пометок</option><option value="foreman"${R.aud === "foreman" ? " selected" : ""}>Прорабу — всё, с исполнителями</option><option value="worker"${R.aud === "worker" ? " selected" : ""}>Исполнителю — только его пункты</option></select></label>
+   <label class="field">Кому<select id="r-aud"><option value="client"${R.aud === "client" ? " selected" : ""}>Клиенту — без внутренних пометок</option><option value="foreman"${R.aud === "foreman" ? " selected" : ""}>Прорабу — всё, с исполнителями</option><option value="manager"${R.aud === "manager" ? " selected" : ""}>Менеджеру — всё, с исполнителями</option><option value="worker"${R.aud === "worker" ? " selected" : ""}>Исполнителю — только его пункты</option></select></label>
    ${R.aud === "worker" ? `<label class="field">Исполнитель<select id="r-who"><option value="">—</option>${team().map(p => `<option value="${esc(p.id)}"${p.id === R.who ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
    <label class="field">Язык<select id="r-lang"><option value="pl"${R.lang === "pl" ? " selected" : ""}>Польский</option><option value="ru"${R.lang === "ru" ? " selected" : ""}>Русский</option></select></label>
   </div><div class="row"><button class="btn primary" data-act="rep-pdf"${reportIsEmpty() ? " disabled" : ""}>Скачать PDF</button><button class="btn" data-act="rep-dl"${reportIsEmpty() ? " disabled" : ""}>Скачать HTML</button><button class="btn" data-act="rep-copy">Копировать текст</button></div>
@@ -1228,8 +1236,8 @@ function viewTeam() {
     return `<h1>Команда и данные</h1>
   <div class="card"><h2>Резервная копия</h2><div class="muted small">${B.mode === "db" ? "Сейчас данные хранятся в общей базе Claude и видны всей команде." : "Сейчас данные хранятся только на этом устройстве."} Копия — это один файл со всеми объектами, актами, шаблонами, командой и фото. Из неё можно восстановить данные на этом или другом устройстве.</div>
    <div class="row"><button class="btn primary" data-act="bk-export">Скачать резервную копию</button><button class="btn" data-act="bk-import">Восстановить из копии</button></div></div>
-  <div class="muted small">Прорабы, рабочие и подрядчики. Им передаются замечания, их можно похвалить в акте.</div>
-  <div class="card"><label class="field">Ваше имя на этом устройстве (подписывает отметки и подтверждения)<input type="text" id="me" value="${esc(S.me)}" placeholder="Например: Алексей, Foremen"></label></div>
+  <div class="muted small">Прорабы, менеджеры, исполнители и подрядчики. Им передаются замечания и отчёты, исполнителей можно похвалить в акте.</div>
+  <div class="card"><label class="field">Ваше имя на этом устройстве (подписывает отметки и подтверждения)<input type="text" id="me" value="${esc(S.me)}" placeholder="Artur Koush"></label></div>
   <div class="card"><div class="prow"><label class="field">Имя<input type="text" id="p-name" placeholder="Имя и фамилия или компания"></label><label class="field">Роль<select id="p-role">${Object.entries(ROLE).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label><button class="btn primary" data-act="p-add">Добавить</button></div></div>
   ${ppl.length ? `<div class="list">${ppl.map(p => `<div class="card" style="flex-direction:row;align-items:center"><div class="grow"><b>${esc(p.name)}</b> <span class="muted small">${ROLE[p.role] || ""}</span></div><span class="muted small mono">${allDefects(S.objId).filter(d => d.r.assignee === p.id && d.st !== "closed").length} открытых</span><button class="iconb" data-act="p-del" data-id="${esc(p.id)}" aria-label="Удалить">✕</button></div>`).join("")}</div>` : `<div class="empty">Добавьте прораба и рабочих, чтобы распределять замечания.</div>`}`;
 }
@@ -1442,7 +1450,7 @@ async function reportPDF() {
         const s = stats(act);
         need(60);
         text(`${rt(lg, TYPES[act.type] && TYPES[act.type].name)} · ${fmtD(act.date)}`, 15, 700, C.ink);
-        text(`${L.insp}: ${rn(lg, act.inspector) || "—"}${act.status === "confirmed" ? " · " + L.ack(fmtD(act.confirmedAt)) : ""}`, 10, 400, C.muted);
+        text(`${L.insp}: ${rn(lg, act.inspector) || "—"}${R.aud !== "client" && act.foremanId ? ` · ${L.fm}: ${rn(lg, personName(act.foremanId))}` : ""}${R.aud !== "client" && act.managerId ? ` · ${L.mg}: ${rn(lg, personName(act.managerId))}` : ""}${act.status === "confirmed" ? " · " + L.ack(fmtD(act.confirmedAt)) : ""}`, 10, 400, C.muted);
         text(`${L.checked(s.done, s.n)} · ✓ ${L.ok}: ${s.ok} · ✕ ${L.bad}: ${s.bad} · ★ ${L.star}: ${s.star}${s.na ? ` · ${L.na}: ${s.na}` : ""}`, 10, 600, C.ink);
         y += 6;
         const bad = rows.filter(x => x.r.mark === "bad"), star = rows.filter(x => x.r.mark === "star");
@@ -2042,7 +2050,7 @@ document.addEventListener("click", e => {
         case "act-finish": {
             const s = stats(Object.assign({}, act));
             const left = s.n - s.done;
-            dialog(`<h2>Завершить приёмку?</h2><p>${left ? `Не проверено позиций: ${left}. ` : ""}Замечаний: ${s.bad}.${reminders(act).filter(x => !x.done).length ? ` <b style="color:var(--work)">Не выполнено напоминаний: ${reminders(act).filter(x => !x.done).length}</b> (${esc([...new Set(reminders(act).filter(x => !x.done).map(x => x.room.name))].join(", "))}).` : ""} Прораб получит общее задание и должен подтвердить ознакомление.</p><label class="field">Прораб<select name="f"><option value="">—</option>${team().filter(p => p.role === "foreman").map((p, i, fs) => `<option value="${esc(p.id)}"${p.id === act.foremanId || (!act.foremanId && fs.length === 1) ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>`, fd => { write("acts", S.actId, { status: "done", finishedAt: new Date().toISOString(), foremanId: fd.get("f") || act.foremanId || "" }, true); });
+            dialog(`<h2>Завершить приёмку?</h2><p>${left ? `Не проверено позиций: ${left}. ` : ""}Замечаний: ${s.bad}.${reminders(act).filter(x => !x.done).length ? ` <b style="color:var(--work)">Не выполнено напоминаний: ${reminders(act).filter(x => !x.done).length}</b> (${esc([...new Set(reminders(act).filter(x => !x.done).map(x => x.room.name))].join(", "))}).` : ""} Прораб получит общее задание и должен подтвердить ознакомление.</p><label class="field">Прораб<select name="f"><option value="">—</option>${team().filter(p => p.role === "foreman").map((p, i, fs) => `<option value="${esc(p.id)}"${p.id === act.foremanId || (!act.foremanId && fs.length === 1) ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label><label class="field">Менеджер<select name="m"><option value="">—</option>${pickPeople("manager", act.managerId).map((p, i, ms) => `<option value="${esc(p.id)}"${p.id === act.managerId || (!act.managerId && ms.length === 1 && p.role === "manager") ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>`, fd => { write("acts", S.actId, { status: "done", finishedAt: new Date().toISOString(), foremanId: fd.get("f") || act.foremanId || "", managerId: fd.get("m") || act.managerId || "" }, true); });
             break;
         }
         case "act-reopen":
