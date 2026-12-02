@@ -740,12 +740,34 @@ function actCard(a) {
   <div class="bar"><i class="o" style="width:${w(s.ok)}"></i><i class="s" style="width:${w(s.star)}"></i><i class="x" style="width:${w(s.bad)}"></i><i class="n" style="width:${w(s.na)}"></i></div>
   <div class="counts"><span>Проверено <b>${s.done}/${s.n}</b></span><span style="color:var(--ok)">✓ <b>${s.ok}</b></span><span style="color:var(--bad)">✕ <b>${s.bad}</b></span><span style="color:var(--star)">★ <b>${s.star}</b></span></div></div><span class="muted" aria-hidden="true">›</span></button>`;
 }
+/* acts created before the tools fix may hold tools as check items: turn them into tool marks (keeps "done" if it was ticked ✓) */
+function toolItems(a) { const out = []; (a.rooms || []).forEach(room => room.sections.forEach(sec => { if (isToolSec(sec))
+    sec.items.forEach(it => out.push({ room, it })); })); return out; }
+function fixTools(id) {
+    const a = store.acts[id];
+    if (!a)
+        return;
+    const ti = toolItems(a);
+    if (!ti.length)
+        return;
+    const rem = {};
+    ti.forEach(({ room, it }) => { const r = (a.results || {})[rkey(room.id, it.id)] || {}; if (r.mark === "ok" || r.mark === "star")
+        rem[remKey(room.id, it.id)] = { done: true, at: (r.updatedAt || new Date().toISOString()).slice(0, 10), by: r.by || "" }; });
+    const patch = { rooms: normTools(clone(a.rooms)) };
+    if (Object.keys(rem).length)
+        patch.reminders = rem;
+    return write("acts", id, patch, true);
+}
 function viewAct() {
     var _a;
     const a = store.acts[S.actId];
     if (!a) {
         S.view = "acts";
         return viewActs();
+    }
+    if (toolItems(a).length && !fixTools.busy) {
+        fixTools.busy = true;
+        setTimeout(() => Promise.resolve(fixTools(S.actId)).finally(() => { fixTools.busy = false; }), 0);
     }
     const act = Object.assign(Object.assign({}, a), { id: S.actId });
     const s = stats(act);
