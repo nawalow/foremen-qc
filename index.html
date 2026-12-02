@@ -185,6 +185,13 @@ textarea{min-height:64px;resize:vertical}
 .mk.star[aria-pressed="true"]{background-color:var(--star);border-color:var(--star);color:#fff}
 .mk.ok{color:var(--ok)}.mk.bad{color:var(--bad)}.mk.star{color:var(--star)}
 .ipanel{padding:0 12px 14px 18px;display:flex;flex-direction:column;gap:10px}
+.defrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+.defrow .field>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.defrow input,.defrow select{width:100%;min-width:0;max-width:100%;height:48px;box-sizing:border-box;margin:0}
+.defrow .stbox{height:48px;display:flex;align-items:center;min-width:0}
+.defrow .stbox .pill{white-space:normal;line-height:1.2}
+@media (max-width:640px){.defrow{grid-template-columns:repeat(2,minmax(0,1fr))}.defrow>.field:last-child{grid-column:1/-1}.defrow .stbox{height:auto}}
+@media (max-width:400px){.defrow{grid-template-columns:1fr}}
 .prow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
 .prow>.field{flex:1 1 180px}
 .chk{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);min-height:44px}
@@ -881,10 +888,10 @@ function itemPanel(act, key, r, m, it) {
     <button class="addph" data-act="ph-add" data-cam="1" data-key="${esc(key)}" data-list="photos"><big>📷</big>Камера</button>
     <button class="addph" data-act="ph-add" data-key="${esc(key)}" data-list="photos"><big>🖼</big>Галерея</button></div>
    ${m === "star" ? `<div class="prow"><label class="field">Кого похвалить<select data-rfield="praiseWho" data-key="${esc(key)}"><option value="">—</option>${ppl.map(p => `<option value="${esc(p.id)}"${p.id === r.praiseWho ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label></div>` : ""}
-   ${m === "bad" ? `<div class="prow">
-     <label class="field">Ответственный<select data-rfield="assignee" data-key="${esc(key)}"><option value="">Назначит прораб</option>${ppl.map(p => `<option value="${esc(p.id)}"${p.id === r.assignee ? " selected" : ""}>${esc(p.name)} · ${ROLE[p.role] || ""}</option>`).join("")}</select></label>
-     <label class="field">Срок исправления<input type="date" data-rfield="due" data-key="${esc(key)}" value="${esc(r.due || "")}"></label>
-     <label class="field">Статус<div><span class="pill ${defStatus(act, r)}">${STATUS[defStatus(act, r)]}</span></div></label></div>` : ""}
+   ${m === "bad" ? `<div class="defrow">
+     <label class="field"><span>Ответственный</span><select data-rfield="assignee" data-key="${esc(key)}"><option value="">Назначить</option>${ppl.map(p => `<option value="${esc(p.id)}"${p.id === r.assignee ? " selected" : ""}>${esc(p.name)} · ${ROLE[p.role] || ""}</option>`).join("")}</select></label>
+     <label class="field"><span>Срок исправления</span><input type="date" data-rfield="due" data-key="${esc(key)}" value="${esc(r.due || "")}"></label>
+     <div class="field"><span>Статус</span><div class="stbox"><span class="pill ${defStatus(act, r)}">${STATUS[defStatus(act, r)]}</span></div></div></div>` : ""}
    <label class="chk"><input type="checkbox" data-rfield="internal" data-key="${esc(key)}"${r.internal ? " checked" : ""}> Только для Foremen и прораба (не показывать клиенту)</label>
    <button class="collapse" data-act="item-collapse" data-key="${esc(key)}">▴ Свернуть</button>
   </div>`;
