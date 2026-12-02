@@ -122,6 +122,8 @@ textarea{min-height:64px;resize:vertical}
 .rooms button{border:1px solid transparent;background-color:var(--surface);background-image:var(--raise);box-shadow:var(--raise-shadow);border-radius:999px;padding:8px 14px;white-space:nowrap;font-weight:600;font-size:14px}
 .rooms button .mono{color:var(--muted);margin-left:4px}
 .rooms button.done{border-color:var(--ok)}
+.rooms button.cur{background:var(--ink);background-image:none;color:var(--bg);border-color:var(--ink)}
+.rooms button.cur .mono{color:inherit;opacity:.75}
 .room{display:flex;flex-direction:column;gap:10px;scroll-margin-top:170px}
 .roomhead{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
 .section{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--soft-card)}
@@ -136,9 +138,10 @@ textarea{min-height:64px;resize:vertical}
 .item{border-bottom:1px solid var(--line)}
 .item:last-child{border-bottom:0}
 .item.m-ok{box-shadow:inset 5px 0 0 var(--ok)}
-.item.m-bad{box-shadow:inset 5px 0 0 var(--bad);background:color-mix(in srgb,var(--bad-soft) 40%,var(--surface))}
+.item.m-bad{box-shadow:inset 5px 0 0 var(--bad);background:var(--bad-soft);background:color-mix(in srgb,var(--bad) 7%,var(--bad-soft))}
 .item.m-na{box-shadow:inset 5px 0 0 var(--na);background:var(--na-soft)}
-.item.m-na .ititle{color:var(--muted)}
+.item.m-na .itext{opacity:.5}
+.item.m-na .mk:not([aria-pressed="true"]){opacity:.45}
 .item.m-star{box-shadow:inset 5px 0 0 var(--star);background:color-mix(in srgb,var(--star-soft) 45%,var(--surface))}
 .irow{display:flex;gap:12px;padding:12px 12px 12px 18px;align-items:flex-start}
 .itext{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
@@ -152,6 +155,7 @@ textarea{min-height:64px;resize:vertical}
 .schip.done{background:var(--ok-soft);border-color:var(--ok);color:var(--ok);box-shadow:var(--press-shadow)}
 .rule{font-size:14px;line-height:1.4;padding:10px 12px;border-radius:10px;background:var(--bad-soft,#fbeae6);color:var(--ink);border-left:4px solid var(--bad)}
 .measure input{max-width:160px}
+.linkb{border:0;background:none;padding:0 2px;color:var(--gold-ink,var(--ink));font:inherit;text-decoration:underline;cursor:pointer}
 .ihint{font-size:13px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
 .marks{display:flex;gap:8px;flex-shrink:0}
 .mk{position:relative;width:62px;height:62px;border-radius:20px;border:1px solid transparent;background-color:var(--surface);background-image:var(--raise);box-shadow:var(--raise-shadow);font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:transform .08s}
@@ -212,7 +216,10 @@ textarea{min-height:64px;resize:vertical}
 /* modal */
 .modal{position:fixed;inset:0;z-index:50;background:rgba(30,29,27,.9);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(12px,env(safe-area-inset-left,0px));gap:10px}
 .modal .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
-.modal .stage img{max-width:100%;max-height:100%;object-fit:contain}
+.modal .stage img{width:100%;height:100%;object-fit:contain}
+.modal .stage{overflow:hidden;touch-action:pinch-zoom}
+.modal .stage.z{overflow:auto;display:block;touch-action:pan-x pan-y pinch-zoom}
+.modal .stage.z img{width:250%;height:auto;max-width:none;max-height:none}
 .modal canvas{max-width:100%;max-height:100%;touch-action:none;background:#000}
 .modal .tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .modal .btn{background:#26302D;color:#fff;border-color:#3a4642}
@@ -526,7 +533,7 @@ async function saveFile(filename, blob) {
 }
 function blobToDataURL(b) { return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); }
 async function dataURLToBlob(u) { return await (await fetch(u)).blob(); }
-function photoRefs() { const out = []; Object.values(store.acts).forEach(a => Object.values(a.results || {}).forEach(r => ["photos", "after"].forEach(l => (r[l] || []).forEach(p => out.push(p))))); return out; }
+function photoRefs() { const out = []; Object.values(store.acts).forEach(a => { (a.photos || []).forEach(p => out.push(p)); Object.values(a.results || {}).forEach(r => ["photos", "after"].forEach(l => (r[l] || []).forEach(p => out.push(p)))); }); return out; }
 async function exportBackup() {
     toast("Собираю резервную копию…");
     const photos = {};
@@ -572,6 +579,8 @@ async function importBackup(file) {
             for (const coll of COLLS)
                 for (const id in (c[coll] || {})) {
                     const doc = clone(c[coll][id]);
+                    if (coll === "acts" && doc.photos)
+                        doc.photos = fix(doc.photos);
                     if (coll === "acts")
                         for (const k in (doc.results || {})) {
                             const r = doc.results[k];
@@ -653,7 +662,41 @@ function render() {
     $("#main").innerHTML = (B.mode === "local" ? (B.persist ? `<div class="banner">Данные хранятся на этом устройстве. Регулярно делайте резервную копию: вкладка «Команда и данные».</div>` : `<div class="banner" style="background:var(--bad-soft)">Внимание: в этом режиме просмотра данные не сохраняются после закрытия. Откройте файл в браузере Safari или Chrome.</div>`) : "") + html;
     renderBulk();
     document.documentElement.style.setProperty("--hdr", $("#hdr").offsetHeight + "px");
+    spy(true);
 }
+/* highlight the room whose checklist is on screen */
+let spyRaf = 0;
+function spy(instant) {
+    spyRaf = 0;
+    if (S.view !== "act")
+        return;
+    const nav = $("#roomsNav");
+    if (!nav)
+        return;
+    const line = nav.getBoundingClientRect().bottom + 16;
+    let cur = null;
+    document.querySelectorAll("section.room").forEach(sc => { if (sc.getBoundingClientRect().top <= line)
+        cur = sc; });
+    if (!cur)
+        cur = document.querySelector("section.room");
+    if (!cur)
+        return;
+    const id = cur.id.slice(5);
+    nav.querySelectorAll("[data-act=goto-room]").forEach(b => { const on = b.dataset.id === id; if (b.classList.contains("cur") !== on) {
+        b.classList.toggle("cur", on);
+        if (on) {
+            const l = b.offsetLeft - nav.clientWidth / 2 + b.offsetWidth / 2;
+            try {
+                nav.scrollTo({ left: l, behavior: instant ? "auto" : "smooth" });
+            }
+            catch (e) {
+                nav.scrollLeft = l;
+            }
+        }
+    } });
+}
+addEventListener("scroll", () => { if (!spyRaf)
+    spyRaf = requestAnimationFrame(() => spy(false)); }, { passive: true });
 document.addEventListener("focusout", () => setTimeout(() => { if (pendingRender)
     render(); }, 50));
 function renderHeader() {
@@ -717,6 +760,7 @@ function viewAct() {
    ${room.sections.map(sec => `<div class="section"><h3><span>${esc(sec.name)}</span><button class="iconb" data-act="item-add" data-room="${esc(room.id)}" data-sec="${esc(sec.id)}" title="Добавить позицию">+</button></h3>${softHTML(act, room, sec)}${(sec.reminders || []).filter(rm => !rm.soft).map(rm => reminderHTML(act, room, rm)).join("")}${sec.items.map(it => itemHTML(act, room, sec, it)).join("")}</div>`).join("")}
   </section>`).join("")}
   <div class="card"><label class="field">Общий комментарий к акту<textarea id="a-notes" data-afield="notes" placeholder="Дополнительная информация">${esc(act.notes || "")}</textarea></label>
+   <div class="photos">${(act.photos || []).map((p, i) => `<button class="ph" data-act="ph-view" data-key="_act" data-list="photos" data-i="${i}">${imgTag(p, "Фото " + (i + 1))}</button>`).join("")}<button class="addph" data-act="ph-add" data-cam="1" data-key="_act" data-list="photos"><big>📷</big>Сделать фото</button><button class="addph" data-act="ph-add" data-key="_act" data-list="photos"><big>🖼</big>Прикрепить</button></div>
    <div class="actfoot">
     ${act.status === "draft" || !act.status ? `<button class="btn primary" data-act="act-finish">Завершить приёмку и передать прорабу</button>` : ""}
     ${act.status === "done" ? `<button class="btn okb" data-act="act-confirm">Прораб: ознакомлен, принять замечания в работу</button><button class="btn sm" data-act="act-reopen">Вернуть в черновик</button>` : ""}
@@ -744,7 +788,7 @@ function itemHTML(act, room, sec, it) {
     const open = S.open[key] || ((m === "bad" || m === "star") && !S.collapsed[key]);
     const nPh = (r.photos || []).length;
     return `<div class="item ${m ? "m-" + m : ""}" id="it-${esc(key)}"><div class="irow"><div class="itext"><div class="ititle">${esc(it.title)}</div>${it.hint ? `<div class="ihow">Как проверить: ${esc(it.hint)}</div>` : ""}${it.tol ? `<div class="itol clamp" data-act="tol">${esc(it.tol)}</div>` : ""}
-   ${!open && (r.comment || nPh || r.measure) ? `<div class="ihint">${r.measure ? `📏 ${esc(r.measure)} ${esc(it.unit || "")}` : ""}${r.comment ? " 💬 " + esc(r.comment.slice(0, 60)) : ""}${nPh ? ` · 📷 ${nPh}` : ""}</div>` : ""}
+   ${!open && (r.comment || nPh || r.measure) ? `<div class="ihint">${r.measure ? `📏 ${esc(r.measure)} ${esc(it.unit || "")}` : ""}${r.comment ? " 💬 " + esc(r.comment.slice(0, 60)) : ""}${nPh ? ` · <button class="linkb" data-act="ph-view" data-key="${esc(key)}" data-list="photos" data-i="0">📷 ${nPh}</button>` : ""}</div>` : ""}
    ${!open ? `<button class="morebtn" data-act="item-open" data-key="${esc(key)}">${r.comment || nPh || r.measure ? (it.unit ? "▾ Развернуть замер, комментарий и фото" : "▾ Развернуть комментарий и фото") : it.unit ? "+ замер / комментарий / фото" : "+ комментарий / фото"}</button>` : ""}</div>
    <div class="marks" role="group" aria-label="Оценка">
     <button class="mk ok" aria-pressed="${m === "ok"}" data-act="mark" data-v="ok" data-key="${esc(key)}" aria-label="Принято" data-tip="Принято">✓</button>
@@ -996,8 +1040,8 @@ function reportHTML(forFile) {
         if (R.aud !== "client" && rem.length) {
             h += `<h3>${L.rem}</h3>` + rem.map(x => `<div class="rem">${x.done ? "✅" : "⬜"} <b>${esc(rt(lg, x.rm.text))}</b> · ${esc(rt(lg, x.room.name, x.room.name_pl))} · ${x.done ? L.done + " " + fmtD(((act.reminders || {})[remKey(x.room.id, x.rm.id)] || {}).at) : `<b style="color:#b3412f">${L.notDone}</b>`}</div>`).join("");
         }
-        if (R.aud !== "worker" && act.notes)
-            h += `<h3>${L.note}</h3><p>${esc(rt(lg, act.notes))}</p>`;
+        if (R.aud !== "worker" && (act.notes || (act.photos || []).length))
+            h += `<h3>${L.note}</h3>${act.notes ? `<p>${esc(rt(lg, act.notes))}</p>` : ""}${(act.photos || []).length ? `<div class="ph">${act.photos.map(img).join("")}</div>` : ""}`;
     });
     return h + `<div class="foot"><b style="color:#2f2f2f">FOREMEN<span style="color:#b28d53">.</span></b> · ${L.foot}</div></div>`;
 }
@@ -1070,14 +1114,14 @@ function viewReports() {
    <label class="field">Кому<select id="r-aud"><option value="client"${R.aud === "client" ? " selected" : ""}>Клиенту — без внутренних пометок</option><option value="foreman"${R.aud === "foreman" ? " selected" : ""}>Прорабу — всё, с исполнителями</option><option value="worker"${R.aud === "worker" ? " selected" : ""}>Исполнителю — только его пункты</option></select></label>
    ${R.aud === "worker" ? `<label class="field">Исполнитель<select id="r-who"><option value="">—</option>${team().map(p => `<option value="${esc(p.id)}"${p.id === R.who ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
    <label class="field">Язык<select id="r-lang"><option value="pl"${R.lang === "pl" ? " selected" : ""}>Польский</option><option value="ru"${R.lang === "ru" ? " selected" : ""}>Русский</option></select></label>
-  </div><div class="row"><button class="btn primary" data-act="rep-dl"${reportIsEmpty() ? " disabled" : ""}>Скачать отчёт для телефона и планшета</button><button class="btn" data-act="rep-copy">Копировать текст</button></div>
-  <div class="muted small">Файл отчёта — обычная страница без программ внутри: открывается в предпросмотре на iPhone и iPad, в почте и мессенджерах, фото уже внутри. В польском отчёте всё переводится: стандартные названия по словарю, а комментарии и свои позиции — в блоке «Перевод на польский» ниже. Имена пишутся латиницей.</div></div>
+  </div><div class="row"><button class="btn primary" data-act="rep-pdf"${reportIsEmpty() ? " disabled" : ""}>Скачать PDF</button><button class="btn" data-act="rep-dl"${reportIsEmpty() ? " disabled" : ""}>Скачать HTML</button><button class="btn" data-act="rep-copy">Копировать текст</button></div>
+  <div class="muted small"><b>PDF</b> открывается одинаково на любом устройстве: Windows, Mac, iPhone, iPad, Android, в почте и мессенджерах. <b>HTML</b> — лёгкая страница для телефона, на Windows её открывает браузер. Фото уже внутри обоих файлов. В польском отчёте всё переводится: стандартные названия по словарю, а комментарии и свои позиции — в блоке «Перевод на польский» ниже. Имена пишутся латиницей.</div></div>
   ${emptyHint()}${trPanel()}<style>${REPORT_CSS}</style><div class="rp" id="paper" style="border-radius:14px;overflow:hidden">${reportHTML()}</div>`;
 }
 function reportText() { const el = document.createElement("div"); el.innerHTML = reportHTML(); el.querySelectorAll(".def,.rem,h1,h2,h3,p,.sum,.row,.where,.tt").forEach(x => x.after("\n")); return el.textContent.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim(); }
 async function downloadReport() {
     const urls = [];
-    reportModel().forEach(m => m.rows.forEach(x => [...(x.r.photos || []), ...(x.r.after || [])].forEach(p => urls.push(p.url))));
+    reportModel().forEach(m => { m.rows.forEach(x => [...(x.r.photos || []), ...(x.r.after || [])].forEach(p => urls.push(p.url))); (m.act.photos || []).forEach(p => urls.push(p.url)); });
     const map = {};
     if (urls.length)
         toast("Готовлю фото для отчёта…");
@@ -1206,16 +1250,258 @@ function newAct() {
         render();
     });
 }
+/* ---------- PDF report: pages drawn on canvas, packed as JPEG pages into a plain PDF (opens on any device) ---------- */
+function pdfFromJpegs(pages) {
+    const enc = new TextEncoder();
+    const parts = [];
+    let len = 0;
+    const offs = [];
+    const put = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+    const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n`); body(); put("\nendobj\n"); };
+    put("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    const N = pages.length, kids = [];
+    for (let i = 0; i < N; i++)
+        kids.push(`${3 + i * 3} 0 R`);
+    obj(1, () => put("<< /Type /Catalog /Pages 2 0 R >>"));
+    obj(2, () => put(`<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${N} >>`));
+    pages.forEach((p, i) => {
+        const pg = 3 + i * 3, ct = pg + 1, im = pg + 2;
+        obj(pg, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.w} ${p.h}] /Resources << /XObject << /Im${i} ${im} 0 R >> >> /Contents ${ct} 0 R >>`));
+        const cs = `q ${p.w} 0 0 ${p.h} 0 0 cm /Im${i} Do Q`;
+        obj(ct, () => put(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+        obj(im, () => { put(`<< /Type /XObject /Subtype /Image /Width ${p.pw} /Height ${p.ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpg.length} >>\nstream\n`); put(p.jpg); put("\nendstream"); });
+    });
+    const xref = len, n = 3 + N * 3;
+    let x = `xref\n0 ${n}\n0000000000 65535 f \n`;
+    for (let i = 1; i < n; i++)
+        x += String(offs[i]).padStart(10, "0") + " 00000 n \n";
+    put(x + `trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    return new Blob(parts, { type: "application/pdf" });
+}
+async function loadImg(p) { try {
+    const u = await photoUrlAsync(p);
+    if (!u)
+        return null;
+    return await new Promise(res => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => res(null); i.src = u; });
+}
+catch (e) {
+    return null;
+} }
+async function reportPDF() {
+    const R = S.rep, L = RL[R.lang] || RL.ru, lg = L.lang, obj = store.objects[S.objId] || {}, model = reportModel();
+    const W = 595, H = 842, K = 2.2, M = 40, CW = W - 2 * M, FOOT = H - 34;
+    const F = "Helvetica Neue, Helvetica, Arial, sans-serif";
+    const C = { ink: "#2F2F2F", muted: "#6E6A63", gold: "#B28D53", line: "#E2DED6", bg: "#FFFFFF", open: "#B3412F", work: "#B98A0E", fixed: "#2F6DA8", closed: "#3F7D4E", star: "#B28D53", ok: "#3F7D4E" };
+    // preload photos
+    const imgs = new Map();
+    const want = [];
+    model.forEach(({ act, rows }) => { rows.forEach(x => { if (x.r.mark === "bad")
+        want.push(...(x.r.photos || []), ...(x.r.after || [])); if (x.r.mark === "star")
+        want.push(...(x.r.photos || [])); }); if (R.aud !== "worker")
+        want.push(...(act.photos || [])); });
+    if (want.length)
+        toast("Готовлю фото для PDF…");
+    for (const p of want) {
+        if (!imgs.has(p.url))
+            imgs.set(p.url, await loadImg(p));
+    }
+    const pages = [];
+    let cv, ctx, y;
+    const newPage = () => { cv = document.createElement("canvas"); cv.width = Math.round(W * K); cv.height = Math.round(H * K); ctx = cv.getContext("2d"); ctx.scale(K, K); ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H); ctx.textBaseline = "alphabetic"; pages.push(cv); y = M; };
+    const font = (sz, wt) => { ctx.font = `${wt || 400} ${sz}px ${F}`; };
+    const wrap = (t, sz, wt, maxW) => { font(sz, wt); const out = []; String(t || "").split("\n").forEach(par => { let line = ""; par.split(/\s+/).forEach(w => { if (!w)
+        return; const tt = line ? line + " " + w : w; if (ctx.measureText(tt).width > maxW && line) {
+        out.push(line);
+        line = w;
+    }
+    else
+        line = tt; }); out.push(line); }); return out; };
+    const need = h => { if (y + h > FOOT - 8)
+        newPage(); };
+    const text = (t, sz, wt, col, x, maxW, lh) => { const ls = wrap(t, sz, wt, maxW || CW); lh = lh || sz * 1.35; ls.forEach(l => { need(lh); font(sz, wt); ctx.fillStyle = col || C.ink; ctx.fillText(l, x || M, y + sz); y += lh; }); return ls.length; };
+    const rr = (x, yy, w, h, r, fill) => { ctx.beginPath(); ctx.moveTo(x + r, yy); ctx.arcTo(x + w, yy, x + w, yy + h, r); ctx.arcTo(x + w, yy + h, x, yy + h, r); ctx.arcTo(x, yy + h, x, yy, r); ctx.arcTo(x, yy, x + w, yy, r); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
+    const photoRows = (list, label, bar) => {
+        const ok = list.map(p => imgs.get(p.url)).filter(Boolean);
+        if (!ok.length)
+            return;
+        const n = 4, g = 8, pw = (CW - 14 - g * (n - 1)) / n, ph = pw * .75;
+        if (label) {
+            need(14 + ph);
+            font(9, 700);
+            ctx.fillStyle = C.muted;
+            ctx.fillText(label.toUpperCase(), M + 14, y + 9);
+            y += 14;
+        }
+        for (let i = 0; i < ok.length; i += n) {
+            need(ph + g);
+            ok.slice(i, i + n).forEach((im, j) => { const x = M + 14 + j * (pw + g); const s = Math.max(pw / im.naturalWidth, ph / im.naturalHeight), sw = pw / s, sh = ph / s; ctx.save(); rr(x, y, pw, ph, 6, "#eee"); ctx.clip(); ctx.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, x, y, pw, ph); ctx.restore(); });
+            if (bar) {
+                ctx.fillStyle = bar;
+                ctx.fillRect(M, y - g, 4, ph + g * 2);
+            }
+            y += ph + g;
+        }
+    };
+    newPage();
+    // header
+    const sub = R.aud === "worker" ? (rn(lg, personName(R.who)) || "—") : "";
+    const title = L.title[R.aud] + (sub ? ": " + sub : "");
+    const tl = wrap(title, 20, 700, CW - 36);
+    const hh = 86 + tl.length * 26;
+    rr(M, y, CW, hh, 14, C.ink);
+    font(16, 700);
+    ctx.fillStyle = "#fff";
+    let lx = M + 18;
+    "FOREMEN".split("").forEach(ch => { ctx.fillText(ch, lx, y + 30); lx += ctx.measureText(ch).width + 3.2; });
+    ctx.fillStyle = C.gold;
+    ctx.fillText(".", lx, y + 30);
+    font(8, 700);
+    ctx.fillStyle = C.gold;
+    ctx.fillText((lg === "pl" ? "Wykończenia pod klucz" : "Ремонт под ключ").toUpperCase(), M + 18, y + 46);
+    font(20, 700);
+    ctx.fillStyle = "#fff";
+    tl.forEach((l, i) => ctx.fillText(l, M + 18, y + 74 + i * 26));
+    const objName = lg === "pl" ? plName(plCity(obj.name || "")) : (obj.name || "");
+    const addr = obj.address ? (lg === "pl" ? (obj.address_pl || plName(plCity(obj.address))) : obj.address) : "";
+    font(10, 400);
+    ctx.fillStyle = "#D9D4CA";
+    ctx.fillText(`${L.obj}: ${objName}${addr ? ", " + addr : ""} · ${L.made}: ${fmtD(today())}`.slice(0, 120), M + 18, y + hh - 16);
+    y += hh + 18;
+    if (!model.length || model.every(m => !m.rows.length)) {
+        text(L.nodata + " " + (R.aud === "client" ? L.noClient : ""), 11, 400, C.muted);
+    }
+    model.forEach(({ act, rows }) => {
+        const s = stats(act);
+        need(60);
+        text(`${rt(lg, TYPES[act.type] && TYPES[act.type].name)} · ${fmtD(act.date)}`, 15, 700, C.ink);
+        text(`${L.insp}: ${rn(lg, act.inspector) || "—"}${act.status === "confirmed" ? " · " + L.ack(fmtD(act.confirmedAt)) : ""}`, 10, 400, C.muted);
+        text(`${L.checked(s.done, s.n)} · ✓ ${L.ok}: ${s.ok} · ✕ ${L.bad}: ${s.bad} · ★ ${L.star}: ${s.star}${s.na ? ` · ${L.na}: ${s.na}` : ""}`, 10, 600, C.ink);
+        y += 6;
+        const bad = rows.filter(x => x.r.mark === "bad"), star = rows.filter(x => x.r.mark === "star");
+        need(30);
+        text(L.defects.toUpperCase(), 9, 700, C.gold);
+        y += 2;
+        if (!bad.length)
+            text(L.noBad, 10, 400, C.muted);
+        const card = (x, i, col, isStar) => {
+            const hasPh = [...(x.r.photos || []), ...(isStar ? [] : (x.r.after || []))].some(p => imgs.get(p.url));
+            need(hasPh ? 170 : 60);
+            const y0 = y;
+            const pg0 = pages.length;
+            const X = M + 14, MW = CW - 14;
+            text(`${i ? i + ". " : ""}${rt(lg, x.room.name, x.room.name_pl)} → ${rt(lg, x.sec.name, x.sec.name_pl)}`, 9, 400, C.muted, X, MW);
+            text(rt(lg, x.it.title, x.it.title_pl), 12, 700, C.ink, X, MW);
+            if (x.r.measure)
+                text(`${L.meas}: ${x.r.measure} ${lg === "pl" ? (UNIT_PL[x.it.unit] || x.it.unit || "") : (x.it.unit || "")}`, 10, 600, C.ink, X, MW);
+            if (x.r.comment)
+                text(rt(lg, x.r.comment), 10, 400, C.ink, X, MW);
+            if (x.r.fixNote)
+                text(`${L.fix}: ${rt(lg, x.r.fixNote)}`, 10, 400, C.ink, X, MW);
+            if (!isStar)
+                text(`${L.st[x.st]}${R.aud !== "client" ? ` · ${L.who}: ${rn(lg, personName(x.r.assignee)) || "—"}` : ""} · ${L.due}: ${fmtD(x.r.due)}`, 10, 700, col, X, MW);
+            else if (x.r.praiseWho && R.aud !== "client")
+                text(`${L.praise}: ${rn(lg, personName(x.r.praiseWho))}`, 10, 600, C.star, X, MW);
+            if (pages.length === pg0) {
+                ctx.fillStyle = col;
+                ctx.fillRect(M, y0, 4, y - y0);
+            }
+            else {
+                ctx.fillStyle = col;
+                ctx.fillRect(M, M, 4, y - M);
+            }
+            y += 4;
+            if (isStar)
+                photoRows(x.r.photos || [], "", col);
+            else {
+                photoRows(x.r.photos || [], (x.r.after || []).length ? L.before : "", col);
+                photoRows(x.r.after || [], L.after, col);
+            }
+            y += 6;
+            ctx.fillStyle = C.line;
+            ctx.fillRect(M, y, CW, 1);
+            y += 10;
+        };
+        bad.forEach((x, i) => card(x, i + 1, C[x.st] || C.open, false));
+        if (star.length) {
+            need(30);
+            y += 4;
+            text("★ " + L.stars.toUpperCase(), 9, 700, C.gold);
+            y += 2;
+            star.forEach(x => card(x, 0, C.star, true));
+        }
+        const rem = reminders(act);
+        if (R.aud !== "client" && rem.length) {
+            need(30);
+            y += 4;
+            text(L.rem.toUpperCase(), 9, 700, C.gold);
+            rem.forEach(x => text(`${x.done ? "✓" : "○"} ${rt(lg, x.rm.text)} · ${rt(lg, x.room.name, x.room.name_pl)} · ${x.done ? L.done : L.notDone}`, 10, x.done ? 400 : 700, x.done ? C.ink : C.open));
+        }
+        if (R.aud !== "worker" && (act.notes || (act.photos || []).length)) {
+            need(30);
+            y += 4;
+            text(L.note.toUpperCase(), 9, 700, C.gold);
+            if (act.notes)
+                text(rt(lg, act.notes), 10, 400, C.ink);
+            y += 4;
+            photoRows(act.photos || [], "", "");
+        }
+        y += 14;
+    });
+    const out = [];
+    for (let i = 0; i < pages.length; i++) {
+        const c = pages[i].getContext("2d");
+        c.save();
+        c.scale(K, K);
+        c.font = `400 8px ${F}`;
+        c.fillStyle = C.muted;
+        c.fillText(`FOREMEN. · ${L.foot}`, M, H - 18);
+        const t = `${i + 1} / ${pages.length}`;
+        c.fillText(t, W - M - c.measureText(t).width, H - 18);
+        c.restore();
+        const b = await new Promise(r => pages[i].toBlob(r, "image/jpeg", .86));
+        out.push({ w: W, h: H, pw: pages[i].width, ph: pages[i].height, jpg: new Uint8Array(await b.arrayBuffer()) });
+    }
+    return pdfFromJpegs(out);
+}
+async function downloadPDF() {
+    const L = RL[S.rep.lang] || RL.ru;
+    const obj = store.objects[S.objId] || {};
+    try {
+        const blob = await reportPDF();
+        await saveFile(`${L.file} ${S.rep.lang === "pl" ? plName(plCity(obj.name || "")) : (obj.name || "")} ${fmtD(today())}.pdf`, blob);
+    }
+    catch (e) {
+        toast("Не удалось собрать PDF: " + (e && e.message || "ошибка"));
+    }
+}
 /* ---------- photo viewer & annotate ---------- */
-function getList(actId, key, list) { const a = store.acts[actId]; return ((a && a.results && a.results[key]) || {})[list] || []; }
+function getList(actId, key, list) { const a = store.acts[actId]; if (key === "_act")
+    return (a && a.photos) || []; return ((a && a.results && a.results[key]) || {})[list] || []; }
+function setList(actId, key, list, arr) { return key === "_act" ? write("acts", actId, { photos: arr }, true) : saveResult(actId, key, { [list]: arr }); }
 function viewPhoto(actId, key, list, i) {
     const arr = getList(actId, key, list);
     const p = arr[i];
     if (!p)
         return;
-    $("#layer").innerHTML = `<div class="modal"><div class="stage">${imgTag(p, "")}</div><div class="tools">
+    $("#layer").innerHTML = `<div class="modal"><div class="stage" id="pvst"><img id="pv" alt="Фото ${i + 1}"></div><div class="muted small" style="color:#cfcac0;text-align:center;padding:4px">Двойное нажатие — увеличить</div><div class="tools">
    ${i > 0 ? `<button class="btn" data-m="prev">‹</button>` : ""}<span style="color:#fff;align-self:center" class="mono">${i + 1}/${arr.length}</span>${i < arr.length - 1 ? `<button class="btn" data-m="next">›</button>` : ""}
    <button class="btn" data-m="mark">Отметить дефект</button><button class="btn" data-m="del">Удалить</button><button class="btn primary" data-m="close">Закрыть</button></div></div>`;
+    photoUrlAsync(p).then(u => { const im = $("#pv"); if (im && u)
+        im.src = u; });
+    const st = $("#pvst");
+    let lastTap = 0;
+    const zoom = (cx, cy) => { const on = !st.classList.contains("z"); const r = st.getBoundingClientRect(); const fx = (cx - r.left) / r.width, fy = (cy - r.top) / r.height; st.classList.toggle("z", on); if (on) {
+        st.scrollLeft = st.scrollWidth * fx - r.width / 2;
+        st.scrollTop = st.scrollHeight * fy - r.height / 2;
+    } };
+    st.ondblclick = e => zoom(e.clientX, e.clientY);
+    st.addEventListener("touchend", e => { const now = Date.now(); if (now - lastTap < 320 && e.changedTouches[0]) {
+        e.preventDefault();
+        zoom(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        lastTap = 0;
+    }
+    else
+        lastTap = now; });
     $("#layer").querySelector(".modal").onclick = e => {
         const m = e.target.dataset && e.target.dataset.m;
         if (!m)
@@ -1230,7 +1516,7 @@ function viewPhoto(actId, key, list, i) {
             annotate(actId, key, list, i);
         if (m === "del") {
             const next = arr.filter((_, j) => j !== i);
-            saveResult(actId, key, { [list]: next });
+            setList(actId, key, list, next);
             if (String(p.url).startsWith("idb:")) {
                 Local.delPhoto(p.url.slice(4)).catch(() => { });
             }
@@ -1319,7 +1605,7 @@ function annotate(actId, key, list, i) {
                 const np = await savePhoto(blob);
                 const arr = getList(actId, key, list).slice();
                 arr[i] = Object.assign(Object.assign({}, np), { marked: true });
-                await saveResult(actId, key, { [list]: arr });
+                await setList(actId, key, list, arr);
                 viewPhoto(actId, key, list, i);
             }
             catch (err) {
@@ -1341,7 +1627,7 @@ async function onFiles(files) {
             const blob = await prepImage(f);
             const p = await savePhoto(blob);
             const arr = getList(actId, key, list).concat([p]);
-            await saveResult(actId, key, { [list]: arr });
+            await setList(actId, key, list, arr);
         }
         catch (e) {
             toast("Фото не загрузилось: " + (e && e.code || "ошибка"));
@@ -1399,13 +1685,15 @@ document.addEventListener("click", e => {
         case "tol":
             el.classList.toggle("clamp");
             break;
-        case "item-open":
+        case "item-open": {
             S.open[d.key] = true;
             delete S.collapsed[d.key];
             render();
-            setTimeout(() => { const t = document.getElementById("c-" + d.key); if (t)
-                t.focus(); }, 30);
+            const t = document.getElementById("c-" + d.key);
+            if (t)
+                t.focus();
             break;
+        }
         case "item-collapse": {
             S.collapsed[d.key] = true;
             S.open[d.key] = false;
@@ -1486,13 +1774,21 @@ document.addEventListener("click", e => {
         case "room-add": {
             const t = tplFor(act.type);
             const all = {};
-            TYPE_ORDER.forEach(k => tplFor(k).rooms.forEach(r => { if (!all[r.name])
-                all[r.name] = r; }));
-            dialog(`<h2>Добавить помещение</h2><label class="field">Взять позиции из<select name="src">${Object.keys(all).map(n => `<option>${esc(n)}</option>`).join("")}<option value="">Пустое помещение</option></select></label><label class="field">Название<input type="text" name="name" placeholder="Например: Комната 3"></label>`, fd => {
+            (t.rooms || []).forEach(r => { if (!all[r.name] && r.sections.some(sc => sc.items.length))
+                all[r.name] = r; });
+            const names = new Set((act.rooms || []).map(r => r.name));
+            const nextName = n => { if (!names.has(n))
+                return n; const m = n.match(/^(.*?)\s*(\d+)$/); const base = (m ? m[1] : n) + " "; let i = m ? +m[2] + 1 : 2; while (names.has(base + i))
+                i++; return base + i; };
+            const pick = Object.keys(all).find(n => /\d$/.test(n)) || Object.keys(all)[0] || "";
+            dialog(`<h2>Добавить помещение</h2><div class="muted small">Список работ берётся из этапа «${esc(t.name)}».</div><label class="field">Тип помещения<select name="src">${Object.keys(all).map(n => `<option value="${esc(n)}"${n === pick ? " selected" : ""}>${esc(n.replace(/\s*\d+$/, ""))}</option>`).join("")}<option value="">Пустое помещение</option></select></label><label class="field">Название<input type="text" name="name" placeholder="Пусто — «${esc(pick ? nextName(pick) : "Помещение")}»"></label>`, fd => {
                 const src = all[fd.get("src")];
-                const room = src ? clone(src) : { sections: [{ id: uid(), name: "Работы", items: [] }] };
+                const room = src ? clone(src) : { sections: [{ id: uid(), name: "Работы", items: [], reminders: [] }] };
                 room.id = uid();
-                room.name = fd.get("name").trim() || (src ? src.name : "Помещение");
+                const nm = fd.get("name").trim() || (src ? nextName(src.name) : "Помещение");
+                if (nm !== room.name)
+                    delete room.name_pl;
+                room.name = nm;
                 write("acts", S.actId, { rooms: [...clone(act.rooms), room] }, true);
             });
             break;
@@ -1603,6 +1899,7 @@ document.addEventListener("click", e => {
             dialog(`<h2>Вернуть в работу</h2><label class="field">Что ещё не так<textarea name="n"></textarea></label>`, fd => { saveResult(aid, key, { status: "work", returnNote: fd.get("n").trim() }); });
             break;
         }
+        case "rep-pdf":
         case "rep-dl": {
             if (reportIsEmpty()) {
                 toast("Отчёт пустой — смотрите подсказку выше");
@@ -1619,7 +1916,14 @@ document.addEventListener("click", e => {
                     break;
                 }
             }
-            downloadReport();
+            if (a === "rep-pdf") {
+                el.disabled = true;
+                const tx = el.textContent;
+                el.textContent = "Собираю PDF…";
+                downloadPDF().finally(() => { el.disabled = false; el.textContent = tx; });
+            }
+            else
+                downloadReport();
             break;
         }
         case "tr-auto":
