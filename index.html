@@ -160,6 +160,7 @@ textarea{min-height:64px;resize:vertical}
 .rule{font-size:14px;line-height:1.4;padding:10px 12px;border-radius:10px;background:var(--bad-soft,#fbeae6);color:var(--ink);border-left:4px solid var(--bad)}
 .measure input{max-width:160px}
 .linkb{border:0;background:none;padding:0 2px;color:var(--gold-ink,var(--ink));font:inherit;text-decoration:underline;cursor:pointer}
+.chk.tplall{background:var(--work-soft);padding:10px 12px;border-radius:10px;font-size:14px}
 .entry{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--sunk);border:1px solid var(--line)}
 .ihint{font-size:13px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
 .marks{display:flex;gap:8px;flex-shrink:0}
@@ -639,6 +640,28 @@ function actsOf(objId) { return Object.entries(store.acts).map(([id, a]) => (Obj
 function team() { return (store.cfg.team && store.cfg.team.people) || []; }
 function personName(id) { const p = team().find(p => p.id === id); return p ? p.name : ""; }
 function actEntries(act, all) { return Object.entries(act.entries || {}).map(([id, e]) => (Object.assign(Object.assign({}, e), { id }))).filter(e => !e.deleted && (all || (e.text || "").trim() || (e.photos || []).length)).sort((a, b) => (a.at || "").localeCompare(b.at || "")); }
+/* change the template of this act type so that all NEW acts get the change; existing acts stay as they are */
+const TPL_CHK = type => `<label class="chk tplall"><input type="checkbox" name="tplall"> Сохранить и в шаблон «${esc((TYPES[type] || {}).name || "")}» — для всех новых актов</label>`;
+function tplSecOf(rooms, actRoom, secId) {
+    for (const r of rooms) {
+        const sc = r.sections.find(x => x.id === secId);
+        if (sc)
+            return sc;
+    }
+    const sec = (actRoom.sections || []).find(x => x.id === secId);
+    const r = rooms.find(x => x.name === actRoom.name);
+    return r && sec ? r.sections.find(x => x.name === sec.name) : null;
+}
+function toTemplate(type, fn) {
+    const rooms = clone(tplFor(type).rooms);
+    if (fn(rooms) === false) {
+        toast("В шаблоне не нашлось такого места — изменение только в этом акте");
+        return;
+    }
+    if (tplDraft && tplDraft.type === type && !tplDraft.dirty)
+        tplDraft = null;
+    return write("templates", type, { rooms, updatedAt: new Date().toISOString() }).then(() => toast("Сохранено и в шаблон: новые акты будут с этим изменением"));
+}
 function isToolSec(sec) { const r = sec.reminders || []; return r.length > 0 && r.every(x => x.soft); }
 function normTools(rooms) { return (rooms || []).map(room => (Object.assign(Object.assign({}, room), { sections: room.sections.map(sec => isToolSec(sec) && sec.items.length ? Object.assign(Object.assign({}, sec), { reminders: [...sec.reminders, ...sec.items.map(it => ({ id: it.id, text: it.title, soft: true }))], items: [] }) : sec) }))); }
 function tplFor(type) { const t = store.templates[type]; return t && t.rooms ? Object.assign(Object.assign(Object.assign({}, TYPES[type]), t), { rooms: normTools(t.rooms) }) : TYPES[type]; }
@@ -1186,10 +1209,10 @@ function viewTemplates() {
     if (!tplDraft || tplDraft.type !== S.tpl)
         tplDraft = { type: S.tpl, rooms: clone(tplFor(S.tpl).rooms), dirty: false };
     const t = tplDraft;
-    return `<h1>Шаблоны чек-листов</h1><div class="muted small">Шаблон копируется в акт при его создании. Изменения здесь не трогают уже созданные акты.</div>
+    return `<h1>Шаблоны чек-листов</h1><div class="card" style="gap:6px"><b>Здесь правится шаблон для всех новых актов выбранного вида.</b><div class="muted small">После «Сохранить шаблон» каждый новый акт этого вида создаётся уже с изменениями. Уже созданные акты не меняются: их можно править прямо в акте (+ позиция, + помещение, ⋯). При добавлении в акте есть галочка «Сохранить и в шаблон».</div></div>
   <div class="filters"><select id="tpl-type" aria-label="Вид приёмки">${TYPE_ORDER.map(k => `<option value="${k}"${k === S.tpl ? " selected" : ""}>${esc(TYPES[k].name)}</option>`).join("")}</select></div>
   <div class="row"><button class="btn primary" data-act="tpl-save"${t.dirty ? "" : " disabled"}>Сохранить шаблон</button><button class="btn sm" data-act="tpl-room-add">+ Помещение</button><span class="grow"></span><button class="btn sm" data-act="tpl-reset">Вернуть стандартный</button></div>
-  ${t.rooms.map((room, ri) => `<details class="tpl-room"${S.open["tplr" + room.id] ? " open" : ""} data-tplroom="${esc(room.id)}"><summary><span class="grow">${esc(room.name)}</span><span class="muted small mono">${room.sections.reduce((n, s) => n + s.items.length, 0)} поз.</span></summary><div class="tpl-body">
+  ${t.rooms.map((room, ri) => `<details class="tpl-room"${S.open["tplr" + room.id] ? " open" : ""} data-tplroom="${esc(room.id)}"><summary><span class="grow">${esc(room.name)}</span><span class="muted small mono">${room.sections.reduce((n, s) => n + s.items.length, 0)} поз.${room.sections.some(isToolSec) ? " · " + room.sections.filter(isToolSec).reduce((n, s) => n + s.reminders.length, 0) + " инстр." : ""}</span></summary><div class="tpl-body">
    <div class="row"><input type="text" id="tr-${esc(room.id)}" value="${esc(room.name)}" data-tpl="room" data-ri="${ri}" class="grow" aria-label="Название помещения"><input type="text" id="trp-${esc(room.id)}" value="${esc(room.name_pl || "")}" data-tpl="room_pl" data-ri="${ri}" placeholder="PL: ${esc(toPL(room.name))}" aria-label="Помещение по-польски" style="max-width:220px;font-size:14px"><button class="iconb" data-act="tpl-mv" data-kind="room" data-ri="${ri}" data-d="-1" aria-label="Выше">↑</button><button class="iconb" data-act="tpl-mv" data-kind="room" data-ri="${ri}" data-d="1" aria-label="Ниже">↓</button><button class="iconb" data-act="tpl-del" data-kind="room" data-ri="${ri}" aria-label="Удалить">✕</button></div>
    ${room.sections.map((sec, si) => `<div class="tpl-sec"><div class="row"><input type="text" id="ts-${esc(sec.id)}" value="${esc(sec.name)}" data-tpl="sec" data-ri="${ri}" data-si="${si}" class="grow" aria-label="Вид работ"><input type="text" id="tsp-${esc(sec.id)}" value="${esc(sec.name_pl || "")}" data-tpl="sec_pl" data-ri="${ri}" data-si="${si}" placeholder="PL: ${esc(toPL(sec.name))}" aria-label="Вид работ по-польски" style="max-width:220px;font-size:14px"><button class="iconb" data-act="tpl-del" data-kind="sec" data-ri="${ri}" data-si="${si}" aria-label="Удалить вид работ">✕</button></div>
      ${(sec.reminders || []).map((rm, mi) => `<div class="row"><span aria-hidden="true">${isToolSec(sec) ? "🧰" : "🔔"}</span><input type="text" id="tm-${esc(rm.id)}" value="${esc(rm.text)}" data-tpl="rem" data-ri="${ri}" data-si="${si}" data-mi="${mi}" class="grow" aria-label="Напоминание"><label class="chk small" title="Не обязательно для завершения акта"><input type="checkbox" data-tpl="rem_soft" data-ri="${ri}" data-si="${si}" data-mi="${mi}"${rm.soft ? " checked" : ""}> необяз.</label><button class="iconb" data-act="tpl-del" data-kind="rem" data-ri="${ri}" data-si="${si}" data-mi="${mi}" aria-label="Удалить напоминание">✕</button></div>`).join("")}
@@ -1900,8 +1923,18 @@ document.addEventListener("click", e => {
             room.sections.forEach(sc => sc.items.forEach(it => { n++; const r = (act.results || {})[rkey(room.id, it.id)]; if (r && r.mark)
                 marked++; if (r)
                 ph += (r.photos || []).length + (r.after || []).length; }));
-            confirmBox(`Удалить помещение «${room.name}»?`, "Удалить «" + room.name + "»", () => { const rooms = clone(act.rooms); rooms.splice(ri, 1); write("acts", S.actId, { rooms }, true); toast(`Помещение «${room.name}» удалено`); });
-            $("#dlg h2").insertAdjacentHTML("afterend", `<p>Из акта удалится помещение <b>«${esc(room.name)}»</b>: позиций ${n}${marked ? `, из них отмечено ${marked}` : ""}${ph ? `, фото ${ph}` : ""}. Отменить удаление нельзя.</p>`);
+            const inTpl = tplFor(act.type).rooms.some(r => r.name === room.name);
+            confirmBox(`Удалить помещение «${room.name}»?`, "Удалить «" + room.name + "»", () => {
+                const all = inTpl && $("#dlg [name=tplall]") && $("#dlg [name=tplall]").checked;
+                const rooms = clone(act.rooms);
+                rooms.splice(ri, 1);
+                write("acts", S.actId, { rooms }, true);
+                toast(`Помещение «${room.name}» удалено`);
+                if (all)
+                    toTemplate(act.type, tr => { const i = tr.findIndex(r => r.name === room.name); if (i < 0)
+                        return false; tr.splice(i, 1); });
+            });
+            $("#dlg h2").insertAdjacentHTML("afterend", `<p>Из акта удалится помещение <b>«${esc(room.name)}»</b>: позиций ${n}${marked ? `, из них отмечено ${marked}` : ""}${ph ? `, фото ${ph}` : ""}. Отменить удаление нельзя.</p>${inTpl ? `<label class="chk tplall"><input type="checkbox" name="tplall"> Убрать «${esc(room.name)}» и из шаблона — новые акты будут без этого помещения</label>` : ""}`);
             break;
         }
         case "room-menu": {
@@ -1922,7 +1955,7 @@ document.addEventListener("click", e => {
                 return n; const m = n.match(/^(.*?)\s*(\d+)$/); const base = (m ? m[1] : n) + " "; let i = m ? +m[2] + 1 : 2; while (names.has(base + i))
                 i++; return base + i; };
             const pick = Object.keys(all).find(n => /\d$/.test(n)) || Object.keys(all)[0] || "";
-            dialog(`<h2>Добавить помещение</h2><div class="muted small">Список работ берётся из этапа «${esc(t.name)}».</div><label class="field">Тип помещения<select name="src">${Object.keys(all).map(n => `<option value="${esc(n)}"${n === pick ? " selected" : ""}>${esc(n.replace(/\s*\d+$/, ""))}</option>`).join("")}<option value="">Пустое помещение</option></select></label><label class="field">Название<input type="text" name="name" placeholder="Пусто — «${esc(pick ? nextName(pick) : "Помещение")}»"></label>`, fd => {
+            dialog(`<h2>Добавить помещение</h2><div class="muted small">Список работ берётся из этапа «${esc(t.name)}».</div><label class="field">Тип помещения<select name="src">${Object.keys(all).map(n => `<option value="${esc(n)}"${n === pick ? " selected" : ""}>${esc(n.replace(/\s*\d+$/, ""))}</option>`).join("")}<option value="">Пустое помещение</option></select></label><label class="field">Название<input type="text" name="name" placeholder="Пусто — «${esc(pick ? nextName(pick) : "Помещение")}»"></label>${TPL_CHK(act.type)}`, fd => {
                 const src = all[fd.get("src")];
                 const room = src ? clone(src) : { sections: [{ id: uid(), name: "Работы", items: [], reminders: [] }] };
                 room.id = uid();
@@ -1930,6 +1963,14 @@ document.addEventListener("click", e => {
                 if (nm !== room.name)
                     delete room.name_pl;
                 room.name = nm;
+                if (fd.get("tplall")) {
+                    room.sections = room.sections.map(sc => (Object.assign(Object.assign({}, sc), { id: uid() })));
+                    const tr0 = tplFor(act.type).rooms;
+                    if (tr0.some(r => r.name === room.name))
+                        toast("В шаблоне уже есть «" + room.name + "» — в шаблон не добавлено");
+                    else
+                        toTemplate(act.type, tr => { const cp = clone(room); cp.id = uid(); const last = tr.length && !tr[tr.length - 1].sections.some(sc => sc.items.length) ? tr.length - 1 : tr.length; tr.splice(last, 0, cp); });
+                }
                 write("acts", S.actId, { rooms: [...clone(act.rooms), room] }, true);
             });
             break;
@@ -1938,18 +1979,34 @@ document.addEventListener("click", e => {
             {
                 const sc0 = act.rooms.find(r => r.id === d.room).sections.find(x => x.id === d.sec);
                 if (isToolSec(sc0)) {
-                    dialog(`<h2>Новый инструмент</h2><label class="field">Название<input type="text" name="t" required></label>`, fd => { const t = fd.get("t").trim(); if (!t)
-                        return false; const rooms = clone(act.rooms); rooms.find(r => r.id === d.room).sections.find(x => x.id === d.sec).reminders.push({ id: uid(), text: t, soft: true }); write("acts", S.actId, { rooms }, true); });
+                    dialog(`<h2>Новый инструмент</h2><label class="field">Название<input type="text" name="t" required></label>${TPL_CHK(act.type)}`, fd => {
+                        const t = fd.get("t").trim();
+                        if (!t)
+                            return false;
+                        const rm = { id: uid(), text: t, soft: true };
+                        const rooms = clone(act.rooms);
+                        const aroom = rooms.find(r => r.id === d.room);
+                        aroom.sections.find(x => x.id === d.sec).reminders.push(rm);
+                        write("acts", S.actId, { rooms }, true);
+                        if (fd.get("tplall"))
+                            toTemplate(act.type, tr => { const sc = tplSecOf(tr, aroom, d.sec); if (!sc)
+                                return false; sc.reminders = sc.reminders || []; sc.reminders.push(clone(rm)); });
+                    });
                     break;
                 }
             }
-            dialog(`<h2>Новая позиция</h2><label class="field">Название работы<input type="text" name="t" required></label><label class="field">Название по-польски (для отчёта клиенту)<input type="text" name="tpl"></label><label class="field">Допуск / стандарт<textarea name="tol"></textarea></label>`, fd => {
+            dialog(`<h2>Новая позиция</h2><label class="field">Название работы<input type="text" name="t" required></label><label class="field">Название по-польски (для отчёта клиенту)<input type="text" name="tpl"></label><label class="field">Допуск / стандарт<textarea name="tol"></textarea></label>${TPL_CHK(act.type)}`, fd => {
                 const rooms = clone(act.rooms);
-                const sec = rooms.find(r => r.id === d.room).sections.find(s => s.id === d.sec);
+                const aroom = rooms.find(r => r.id === d.room);
+                const sec = aroom.sections.find(s => s.id === d.sec);
                 if (!fd.get("t").trim())
                     return false;
-                sec.items.push({ id: uid(), title: fd.get("t").trim(), title_pl: fd.get("tpl").trim(), tol: fd.get("tol").trim() });
+                const it = { id: uid(), title: fd.get("t").trim(), title_pl: fd.get("tpl").trim(), tol: fd.get("tol").trim() };
+                sec.items.push(it);
                 write("acts", S.actId, { rooms }, true);
+                if (fd.get("tplall"))
+                    toTemplate(act.type, tr => { const sc = tplSecOf(tr, aroom, d.sec); if (!sc)
+                        return false; sc.items.push(clone(it)); });
             });
             break;
         case "act-finish": {
@@ -2104,7 +2161,7 @@ document.addEventListener("click", e => {
         case "tpl-save":
             write("templates", S.tpl, { rooms: tplDraft.rooms, updatedAt: new Date().toISOString() });
             tplDraft.dirty = false;
-            toast("Шаблон сохранён");
+            toast("Шаблон сохранён: все новые акты «" + TYPES[S.tpl].name + "» будут с изменениями");
             render();
             break;
         case "tpl-reset":
