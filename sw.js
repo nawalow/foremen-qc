@@ -1,7 +1,7 @@
 // Foremen Приёмка: offline cache. Pages go network-first (fresh version when online,
 // cached copy offline); icons/manifest go cache-first. User data lives in IndexedDB
 // and is never touched here.
-const CACHE = 'foremen-qc-v4';
+const CACHE = 'foremen-qc-v5';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest?v=3',
   'icons/apple-touch-icon-v3.png', 'icons/icon-192-v3.png', 'icons/icon-512-v3.png',
   'icons/icon-maskable-512-v3.png', 'icons/favicon-32-v3.png'];

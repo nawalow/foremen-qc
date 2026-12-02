@@ -122,6 +122,10 @@ textarea{min-height:64px;resize:vertical}
 .rooms button{border:1px solid transparent;background-color:var(--surface);background-image:var(--raise);box-shadow:var(--raise-shadow);border-radius:999px;padding:8px 14px;white-space:nowrap;font-weight:600;font-size:14px}
 .rooms button .mono{color:var(--muted);margin-left:4px}
 .rooms button.done{border-color:var(--ok)}
+.rooms button,.roomhead h2{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.lp-pop{position:fixed;z-index:55;transform:translate(-50%,8px);animation:lpin .12s ease-out}
+.lp-pop .btn{background:var(--bad);border-color:var(--bad);color:#fff;box-shadow:var(--shadow);white-space:nowrap}
+@keyframes lpin{from{opacity:0;transform:translate(-50%,0)}to{opacity:1;transform:translate(-50%,8px)}}
 .rooms button.cur{background:var(--ink);background-image:none;color:var(--bg);border-color:var(--ink)}
 .rooms button.cur .mono{color:inherit;opacity:.75}
 .room{display:flex;flex-direction:column;gap:10px;scroll-margin-top:170px}
@@ -627,7 +631,9 @@ function sortedObjects() { return Object.entries(store.objects).map(([id, o]) =>
 function actsOf(objId) { return Object.entries(store.acts).map(([id, a]) => (Object.assign(Object.assign({}, a), { id }))).filter(a => a.objectId === objId).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || "")); }
 function team() { return (store.cfg.team && store.cfg.team.people) || []; }
 function personName(id) { const p = team().find(p => p.id === id); return p ? p.name : ""; }
-function tplFor(type) { const t = store.templates[type]; return t && t.rooms ? Object.assign(Object.assign({}, TYPES[type]), t) : TYPES[type]; }
+function isToolSec(sec) { const r = sec.reminders || []; return r.length > 0 && r.every(x => x.soft); }
+function normTools(rooms) { return (rooms || []).map(room => (Object.assign(Object.assign({}, room), { sections: room.sections.map(sec => isToolSec(sec) && sec.items.length ? Object.assign(Object.assign({}, sec), { reminders: [...sec.reminders, ...sec.items.map(it => ({ id: it.id, text: it.title, soft: true }))], items: [] }) : sec) }))); }
+function tplFor(type) { const t = store.templates[type]; return t && t.rooms ? Object.assign(Object.assign(Object.assign({}, TYPES[type]), t), { rooms: normTools(t.rooms) }) : TYPES[type]; }
 function rkey(roomId, itemId) { return roomId + "_" + itemId; }
 function walk(act, fn) { (act.rooms || []).forEach(room => (room.sections || []).forEach(sec => (sec.items || []).forEach(it => fn(room, sec, it, (act.results || {})[rkey(room.id, it.id)] || {})))); }
 function defStatus(act, r) { return r.status || (act.status === "confirmed" ? "work" : "open"); }
@@ -757,7 +763,7 @@ function viewAct() {
   </div>
   <div class="rooms" id="roomsNav">${roomsNav}<button type="button" data-act="room-add">+ Помещение</button></div>
   ${(act.rooms || []).map(room => `<section class="room" id="room-${esc(room.id)}"><div class="roomhead"><h2>${esc(room.name)}</h2><div class="row">${S.undo && S.undo.actId === S.actId && S.undo.roomId === room.id ? `<button class="btn sm undo" data-act="room-undo">↶ Отменить «принято» (${S.undo.keys.length})</button>` : !room.sections.some(sc => sc.items.length) ? "" : `<button class="btn sm" data-act="room-ok" data-id="${esc(room.id)}" title="Отметить все непроверенные позиции как принятые">✓ Остальное принято</button>`}<button class="btn sm" data-act="room-menu" data-id="${esc(room.id)}">⋯</button></div></div>
-   ${room.sections.map(sec => `<div class="section"><h3><span>${esc(sec.name)}</span><button class="iconb" data-act="item-add" data-room="${esc(room.id)}" data-sec="${esc(sec.id)}" title="Добавить позицию">+</button></h3>${softHTML(act, room, sec)}${(sec.reminders || []).filter(rm => !rm.soft).map(rm => reminderHTML(act, room, rm)).join("")}${sec.items.map(it => itemHTML(act, room, sec, it)).join("")}</div>`).join("")}
+   ${room.sections.map(sec => `<div class="section"><h3><span>${esc(sec.name)}</span><button class="iconb" data-act="item-add" data-room="${esc(room.id)}" data-sec="${esc(sec.id)}" title="${isToolSec(sec) ? "Добавить инструмент" : "Добавить позицию"}">+</button></h3>${softHTML(act, room, sec)}${(sec.reminders || []).filter(rm => !rm.soft).map(rm => reminderHTML(act, room, rm)).join("")}${sec.items.map(it => itemHTML(act, room, sec, it)).join("")}</div>`).join("")}
   </section>`).join("")}
   <div class="card"><label class="field">Общий комментарий к акту<textarea id="a-notes" data-afield="notes" placeholder="Дополнительная информация">${esc(act.notes || "")}</textarea></label>
    <div class="photos">${(act.photos || []).map((p, i) => `<button class="ph" data-act="ph-view" data-key="_act" data-list="photos" data-i="${i}">${imgTag(p, "Фото " + (i + 1))}</button>`).join("")}<button class="addph" data-act="ph-add" data-cam="1" data-key="_act" data-list="photos"><big>📷</big>Сделать фото</button><button class="addph" data-act="ph-add" data-key="_act" data-list="photos"><big>🖼</big>Прикрепить</button></div>
@@ -1150,10 +1156,10 @@ function viewTemplates() {
   ${t.rooms.map((room, ri) => `<details class="tpl-room"${S.open["tplr" + room.id] ? " open" : ""} data-tplroom="${esc(room.id)}"><summary><span class="grow">${esc(room.name)}</span><span class="muted small mono">${room.sections.reduce((n, s) => n + s.items.length, 0)} поз.</span></summary><div class="tpl-body">
    <div class="row"><input type="text" id="tr-${esc(room.id)}" value="${esc(room.name)}" data-tpl="room" data-ri="${ri}" class="grow" aria-label="Название помещения"><input type="text" id="trp-${esc(room.id)}" value="${esc(room.name_pl || "")}" data-tpl="room_pl" data-ri="${ri}" placeholder="PL: ${esc(toPL(room.name))}" aria-label="Помещение по-польски" style="max-width:220px;font-size:14px"><button class="iconb" data-act="tpl-mv" data-kind="room" data-ri="${ri}" data-d="-1" aria-label="Выше">↑</button><button class="iconb" data-act="tpl-mv" data-kind="room" data-ri="${ri}" data-d="1" aria-label="Ниже">↓</button><button class="iconb" data-act="tpl-del" data-kind="room" data-ri="${ri}" aria-label="Удалить">✕</button></div>
    ${room.sections.map((sec, si) => `<div class="tpl-sec"><div class="row"><input type="text" id="ts-${esc(sec.id)}" value="${esc(sec.name)}" data-tpl="sec" data-ri="${ri}" data-si="${si}" class="grow" aria-label="Вид работ"><input type="text" id="tsp-${esc(sec.id)}" value="${esc(sec.name_pl || "")}" data-tpl="sec_pl" data-ri="${ri}" data-si="${si}" placeholder="PL: ${esc(toPL(sec.name))}" aria-label="Вид работ по-польски" style="max-width:220px;font-size:14px"><button class="iconb" data-act="tpl-del" data-kind="sec" data-ri="${ri}" data-si="${si}" aria-label="Удалить вид работ">✕</button></div>
-     ${(sec.reminders || []).map((rm, mi) => `<div class="row"><span aria-hidden="true">🔔</span><input type="text" id="tm-${esc(rm.id)}" value="${esc(rm.text)}" data-tpl="rem" data-ri="${ri}" data-si="${si}" data-mi="${mi}" class="grow" aria-label="Напоминание"><label class="chk small" title="Не обязательно для завершения акта"><input type="checkbox" data-tpl="rem_soft" data-ri="${ri}" data-si="${si}" data-mi="${mi}"${rm.soft ? " checked" : ""}> необяз.</label><button class="iconb" data-act="tpl-del" data-kind="rem" data-ri="${ri}" data-si="${si}" data-mi="${mi}" aria-label="Удалить напоминание">✕</button></div>`).join("")}
+     ${(sec.reminders || []).map((rm, mi) => `<div class="row"><span aria-hidden="true">${isToolSec(sec) ? "🧰" : "🔔"}</span><input type="text" id="tm-${esc(rm.id)}" value="${esc(rm.text)}" data-tpl="rem" data-ri="${ri}" data-si="${si}" data-mi="${mi}" class="grow" aria-label="Напоминание"><label class="chk small" title="Не обязательно для завершения акта"><input type="checkbox" data-tpl="rem_soft" data-ri="${ri}" data-si="${si}" data-mi="${mi}"${rm.soft ? " checked" : ""}> необяз.</label><button class="iconb" data-act="tpl-del" data-kind="rem" data-ri="${ri}" data-si="${si}" data-mi="${mi}" aria-label="Удалить напоминание">✕</button></div>`).join("")}
      ${sec.items.map((it, ii) => `<div class="tpl-it"><div class="list" style="gap:6px"><input type="text" id="ti-${esc(it.id)}" value="${esc(it.title)}" data-tpl="title" data-ri="${ri}" data-si="${si}" data-ii="${ii}" aria-label="Название позиции"><input type="text" id="tip-${esc(it.id)}" value="${esc(it.title_pl || "")}" data-tpl="title_pl" data-ri="${ri}" data-si="${si}" data-ii="${ii}" placeholder="PL: ${esc(toPL(it.title))}" aria-label="Название по-польски" style="font-size:14px;min-height:38px"><textarea id="tt-${esc(it.id)}" data-tpl="tol" data-ri="${ri}" data-si="${si}" data-ii="${ii}" placeholder="Допуск / стандарт" aria-label="Допуск">${esc(it.tol)}</textarea><div class="row" style="gap:6px"><input type="text" id="th-${esc(it.id)}" value="${esc(it.hint || "")}" data-tpl="hint" data-ri="${ri}" data-si="${si}" data-ii="${ii}" placeholder="Как проверить (подсказка)" aria-label="Как проверить" class="grow" style="font-size:14px;min-height:38px"><input type="text" id="tu-${esc(it.id)}" value="${esc(it.unit || "")}" data-tpl="unit" data-ri="${ri}" data-si="${si}" data-ii="${ii}" placeholder="Замер: мм" aria-label="Единица замера" style="max-width:110px;font-size:14px;min-height:38px"></div></div>
       <div class="ctl"><button class="iconb" data-act="tpl-mv" data-kind="item" data-ri="${ri}" data-si="${si}" data-ii="${ii}" data-d="-1" aria-label="Выше">↑</button><button class="iconb" data-act="tpl-mv" data-kind="item" data-ri="${ri}" data-si="${si}" data-ii="${ii}" data-d="1" aria-label="Ниже">↓</button><button class="iconb" data-act="tpl-del" data-kind="item" data-ri="${ri}" data-si="${si}" data-ii="${ii}" aria-label="Удалить">✕</button></div></div>`).join("")}
-     <div class="row"><button class="btn sm" data-act="tpl-item-add" data-ri="${ri}" data-si="${si}">+ Позиция</button><button class="btn sm" data-act="tpl-rem-add" data-ri="${ri}" data-si="${si}">+ Напоминание</button></div></div>`).join("")}
+     <div class="row">${isToolSec(sec) ? `<button class="btn sm" data-act="tpl-tool-add" data-ri="${ri}" data-si="${si}">+ Инструмент</button>` : `<button class="btn sm" data-act="tpl-item-add" data-ri="${ri}" data-si="${si}">+ Позиция</button><button class="btn sm" data-act="tpl-rem-add" data-ri="${ri}" data-si="${si}">+ Напоминание</button>`}</div></div>`).join("")}
    <button class="btn sm" data-act="tpl-sec-add" data-ri="${ri}">+ Вид работ</button>
   </div></details>`).join("")}`;
 }
@@ -1640,6 +1646,62 @@ $("#fileBk").addEventListener("change", e => { const f = e.target.files[0]; e.ta
 ["#fileCam", "#fileGal"].forEach(s => $(s).addEventListener("change", e => { onFiles([...e.target.files]); e.target.value = ""; }));
 /* ---------- events ---------- */
 function findDef(sk) { const [aid, key] = sk.split("|"); return { aid, key }; }
+/* long press on a room (chip in the top bar or room title) -> «Удалить» */
+let lp = { t: 0, x: 0, y: 0, fired: false };
+function lpHide() { const p = document.querySelector(".lp-pop"); if (p)
+    p.remove(); }
+document.addEventListener("pointerdown", e => {
+    const el = e.target.closest && e.target.closest('#roomsNav [data-act=goto-room],.roomhead h2');
+    lp.fired = false;
+    clearTimeout(lp.t);
+    if (!el || S.view !== "act")
+        return;
+    const id = el.dataset.id || ((el.closest("section.room") || {}).id || "").slice(5);
+    if (!id)
+        return;
+    lp.x = e.clientX;
+    lp.y = e.clientY;
+    lp.t = setTimeout(() => {
+        lp.fired = true;
+        const a = store.acts[S.actId];
+        const room = a && (a.rooms || []).find(r => r.id === id);
+        if (!room)
+            return;
+        lpHide();
+        const r = el.getBoundingClientRect();
+        const pop = document.createElement("div");
+        pop.className = "lp-pop";
+        pop.style.left = Math.min(Math.max(r.left + r.width / 2, 90), innerWidth - 90) + "px";
+        pop.style.top = r.bottom + "px";
+        pop.innerHTML = `<button class="btn sm" data-act="room-del" data-id="${esc(id)}">✕ Удалить «${esc(room.name)}»</button>`;
+        document.body.append(pop);
+        if (navigator.vibrate)
+            try {
+                navigator.vibrate(15);
+            }
+            catch (x) { }
+    }, 550);
+});
+["pointerup", "pointercancel"].forEach(n => document.addEventListener(n, () => { clearTimeout(lp.t); if (lp.fired) {
+    lp.upAt = Date.now();
+    lp.fired = false;
+} }));
+document.addEventListener("pointermove", e => { if (Math.abs(e.clientX - lp.x) + Math.abs(e.clientY - lp.y) > 12)
+    clearTimeout(lp.t); });
+document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest('#roomsNav,.roomhead'))
+    e.preventDefault(); });
+addEventListener("scroll", () => { if (!lp.fired && !(lp.upAt && Date.now() - lp.upAt < 450))
+    lpHide(); }, { passive: true });
+document.addEventListener("click", e => {
+    if (lp.upAt && Date.now() - lp.upAt < 450 && e.target.closest && !e.target.closest(".lp-pop")) {
+        lp.upAt = 0;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+    }
+    if (!(e.target.closest && e.target.closest(".lp-pop")))
+        lpHide();
+}, true);
 document.addEventListener("click", e => {
     const tab = e.target.closest("[data-tab]");
     if (tab) {
@@ -1763,12 +1825,26 @@ document.addEventListener("click", e => {
             toast(`Принято позиций: ${ks.length}. Отменить можно кнопкой у помещения`);
             break;
         }
+        case "room-del": {
+            lpHide();
+            const ri = act.rooms.findIndex(r => r.id === d.id);
+            const room = act.rooms[ri];
+            if (!room)
+                break;
+            let n = 0, marked = 0, ph = 0;
+            room.sections.forEach(sc => sc.items.forEach(it => { n++; const r = (act.results || {})[rkey(room.id, it.id)]; if (r && r.mark)
+                marked++; if (r)
+                ph += (r.photos || []).length + (r.after || []).length; }));
+            confirmBox(`Удалить помещение «${room.name}»?`, "Удалить «" + room.name + "»", () => { const rooms = clone(act.rooms); rooms.splice(ri, 1); write("acts", S.actId, { rooms }, true); toast(`Помещение «${room.name}» удалено`); });
+            $("#dlg h2").insertAdjacentHTML("afterend", `<p>Из акта удалится помещение <b>«${esc(room.name)}»</b>: позиций ${n}${marked ? `, из них отмечено ${marked}` : ""}${ph ? `, фото ${ph}` : ""}. Отменить удаление нельзя.</p>`);
+            break;
+        }
         case "room-menu": {
             const ri = act.rooms.findIndex(r => r.id === d.id);
             const room = act.rooms[ri];
             dialog(`<h2>Помещение</h2><label class="field">Название<input type="text" name="name" value="${esc(room.name)}"></label><label class="field">По-польски (для отчёта клиенту)<input type="text" name="pl" value="${esc(room.name_pl || "")}" placeholder="${esc(toPL(room.name))}"></label><button type="button" class="btn sm" id="rmDup">Дублировать (например, Комната 2)</button><button type="button" class="btn sm danger" id="rmDel">Удалить из акта</button>`, fd => { const rooms = clone(act.rooms); rooms[ri].name = fd.get("name").trim() || room.name; rooms[ri].name_pl = fd.get("pl").trim(); write("acts", S.actId, { rooms }, true); });
             $("#rmDup").onclick = () => { const rooms = clone(act.rooms); const cp = clone(room); cp.id = uid(); cp.name = room.name + " (2)"; rooms.splice(ri + 1, 0, cp); write("acts", S.actId, { rooms }, true); closeLayer(); };
-            $("#rmDel").onclick = () => confirmBox(`Удалить «${room.name}» из акта?`, "Удалить", () => { const rooms = clone(act.rooms); rooms.splice(ri, 1); write("acts", S.actId, { rooms }, true); });
+            $("#rmDel").onclick = () => { closeLayer(); const b = document.createElement("button"); b.dataset.act = "room-del"; b.dataset.id = room.id; b.hidden = true; $("#main").append(b); b.click(); b.remove(); };
             break;
         }
         case "room-add": {
@@ -1794,6 +1870,14 @@ document.addEventListener("click", e => {
             break;
         }
         case "item-add":
+            {
+                const sc0 = act.rooms.find(r => r.id === d.room).sections.find(x => x.id === d.sec);
+                if (isToolSec(sc0)) {
+                    dialog(`<h2>Новый инструмент</h2><label class="field">Название<input type="text" name="t" required></label>`, fd => { const t = fd.get("t").trim(); if (!t)
+                        return false; const rooms = clone(act.rooms); rooms.find(r => r.id === d.room).sections.find(x => x.id === d.sec).reminders.push({ id: uid(), text: t, soft: true }); write("acts", S.actId, { rooms }, true); });
+                    break;
+                }
+            }
             dialog(`<h2>Новая позиция</h2><label class="field">Название работы<input type="text" name="t" required></label><label class="field">Название по-польски (для отчёта клиенту)<input type="text" name="tpl"></label><label class="field">Допуск / стандарт<textarea name="tol"></textarea></label>`, fd => {
                 const rooms = clone(act.rooms);
                 const sec = rooms.find(r => r.id === d.room).sections.find(s => s.id === d.sec);
@@ -1974,6 +2058,19 @@ document.addEventListener("click", e => {
             tplDraft.dirty = true;
             render();
             break;
+        case "tpl-tool-add": {
+            const sc = tplDraft.rooms[d.ri].sections[d.si];
+            sc.reminders.push({ id: uid(), text: "Новый инструмент", soft: true });
+            tplDraft.dirty = true;
+            render();
+            const inp = document.querySelectorAll(`[data-tpl=rem][data-ri="${d.ri}"][data-si="${d.si}"]`);
+            const last = inp[inp.length - 1];
+            if (last) {
+                last.focus();
+                last.select();
+            }
+            break;
+        }
         case "tpl-rem-add": {
             const sc = tplDraft.rooms[d.ri].sections[d.si];
             sc.reminders = sc.reminders || [];
